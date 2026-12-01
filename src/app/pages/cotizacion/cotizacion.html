@@ -1,0 +1,212 @@
+<section class="mx-auto max-w-6xl px-4 pb-16 pt-12 font-sans text-slate-900">
+    <!-- Encabezado de página -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900">Tu cotización</h1>
+            <p class="mt-1 text-sm text-slate-500">
+                {{ cotizacion.items().length }} artículos · {{ cotizacion.totalUnidades() }} unidades
+            </p>
+        </div>
+
+        <a routerLink="/productos"
+            class="flex items-center gap-2 rounded-full border border-slate-100 bg-slate-50 px-5 py-2.5 text-xs font-bold uppercase tracking-[0.15em] text-slate-600 shadow-sm transition hover:bg-slate-100">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 12H5M12 19l-7-7 7-7" />
+            </svg>
+            Volver
+        </a>
+    </div>
+
+    @if (cotizacion.items().length) {
+    <!-- Comprobante -->
+    <article
+        class="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.06)]">
+        <!-- Detalle -->
+        <div class="flex items-center justify-between px-6 pb-2 pt-5">
+            <h2 class="text-xs font-bold uppercase tracking-[0.25em] text-slate-400">Detalle</h2>
+            <button type="button" (click)="cotizacion.limpiar()"
+                class="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-blue-600 hover:text-blue-800">
+                Limpiar todo
+            </button>
+        </div>
+
+        <div class="overflow-x-auto px-6">
+            <table class="w-full min-w-[860px] text-sm lg:min-w-0">
+                <thead>
+                    <tr
+                        class="border-b border-slate-300 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                        <th class="py-3 pr-3 text-left">Código</th>
+                        <th class="px-3 py-3 text-left">Descripción</th>
+                        <th class="px-3 py-3 text-left">Stock</th>
+                        <th class="px-3 py-3 text-center">Cant.</th>
+                        <th class="px-3 py-3 text-right">P. unitario</th>
+                        <th class="px-3 py-3 text-right">Bonif.</th>
+                        <th class="px-3 py-3 text-right">Importe</th>
+                        <th class="w-10 py-3 pl-3"><span class="sr-only">Quitar</span></th>
+                    </tr>
+                </thead>
+
+                <tbody class="divide-y divide-slate-100">
+                    @for (item of cotizacion.items(); track item.neumatico.articulo) {
+                    @let n = item.neumatico;
+                    @let stock = estadoStock(n);
+
+                    <tr class="align-middle">
+                        <td class="py-3 pr-3 font-mono text-slate-700">{{ n.articulo }}</td>
+
+                        <td class="px-3 py-3">
+                            <div class="flex items-center gap-3">
+                                <img [src]="imagen(n)" [alt]="" loading="lazy"
+                                    class="h-10 w-10 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-0.5" />
+                                <div class="min-w-0">
+                                    <p class="font-semibold text-slate-900">
+                                        {{ n.medida }} <span class="text-slate-400">·</span> {{ n.diseno }}
+                                    </p>
+                                    <p class="mt-0.5 text-xs text-slate-500">{{ n.proveedor }}</p>
+                                </div>
+                            </div>
+                        </td>
+
+                        <!-- Stock real -->
+                        <td class="px-3 py-3">
+                            <div class="flex items-center gap-2">
+                                <span
+                                    class="inline-block min-w-11 rounded-full px-2.5 py-1 text-center text-sm font-bold tabular-nums ring-1 ring-inset"
+                                    [class]="stock.clase">
+                                    {{ stockDe(n) }}
+                                </span>
+                                <span
+                                    class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">unid.</span>
+                            </div>
+                            @let sucursales = sucursalesConStock(n);
+                            @if (sucursales.length) {
+                            <p class="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
+                                @for (s of sucursales; track s.nombre) {
+                                <span>
+                                    <span class="font-semibold uppercase text-orange-600">{{ s.nombre }}</span>
+                                    <span class="font-mono text-slate-700"> {{ s.cantidad }}</span>
+                                </span>
+                                }
+                            </p>
+                            } @else {
+                            <p class="mt-1.5 text-[11px] text-red-600">Sin stock en sucursales</p>
+                            }
+                        </td>
+
+                        <td class="px-3 py-3">
+                            <div class="mx-auto flex w-fit items-center rounded-full border border-slate-200 bg-white">
+                                <button type="button" (click)="cotizacion.sumar(n.articulo, -1)"
+                                    [disabled]="item.cantidad <= 1" aria-label="Restar uno"
+                                    class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent">−</button>
+                                <input type="number" min="1" [max]="stockDe(n)" [value]="item.cantidad"
+                                    (change)="onCantidad(n, $event)" aria-label="Cantidad"
+                                    class="w-9 bg-transparent text-center text-sm font-bold tabular-nums text-slate-900 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
+                                <button type="button" (click)="sumar(n, 1)" aria-label="Sumar uno"
+                                    class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full font-bold text-blue-600 transition hover:bg-blue-50">+</button>
+                            </div>
+                        </td>
+
+                        <td class="px-3 py-3 text-right font-mono tabular-nums text-slate-700">{{ precio(n.precio) }}
+                        </td>
+                        <td class="px-3 py-3 text-right">
+                            <span
+                                class="rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-xs font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                                {{ descuento }}%
+                            </span>
+                        </td>
+                        <td class="px-3 py-3 text-right font-mono font-semibold tabular-nums text-slate-900">
+                            {{ precio(precioContado(n.precio) * item.cantidad) }}
+                        </td>
+
+                        <td class="py-3 pl-3 text-right">
+                            <button type="button" (click)="cotizacion.quitar(n.articulo)"
+                                [attr.aria-label]="'Quitar ' + n.articulo + ' de la cotización'"
+                                class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+                                </svg>
+                            </button>
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Totales -->
+        <div class="mt-4 flex justify-end border-t border-slate-200 bg-slate-50/70 px-6 py-6">
+            <dl class="w-full max-w-sm space-y-2.5 text-sm">
+                <div class="flex justify-between text-slate-500">
+                    <dt>Subtotal</dt>
+                    <dd class="font-mono tabular-nums text-slate-900">{{ precio(cotizacion.totalRegular()) }}</dd>
+                </div>
+                <div class="flex justify-between text-emerald-700">
+                    <dt>Bonificación contado ({{ descuento }}%)</dt>
+                    <dd class="font-mono tabular-nums">−{{ precio(bonificacion()) }}</dd>
+                </div>
+                <div class="flex justify-between border-t border-slate-200 pt-2.5 text-slate-500">
+                    <dt>Neto gravado</dt>
+                    <dd class="font-mono tabular-nums text-slate-900">{{ precio(netoGravado()) }}</dd>
+                </div>
+                <div class="flex justify-between text-slate-500">
+                    <dt>IVA {{ ivaPct }}%</dt>
+                    <dd class="font-mono tabular-nums text-slate-900">{{ precio(montoIva()) }}</dd>
+                </div>
+
+                <div
+                    class="flex items-center justify-between rounded-xl bg-white px-4 py-3.5 ring-1 ring-inset ring-slate-200">
+                    <dt class="text-xs font-bold uppercase tracking-[0.15em] text-slate-900">Total</dt>
+                    <dd class="font-mono text-2xl font-bold tabular-nums text-slate-900">{{
+                        precio(cotizacion.totalContado()) }}</dd>
+                </div>
+            </dl>
+        </div>
+    </article>
+
+    <!-- Acciones -->
+    <div class="mt-6 flex flex-wrap justify-end gap-3">
+        <button type="button" (click)="confirmar()"
+            class="cursor-pointer rounded-xl bg-emerald-700 px-8 py-3.5 text-sm font-bold uppercase tracking-[0.15em] text-white shadow-sm transition hover:bg-emerald-800">
+            Confirmar cotización
+        </button>
+    </div>
+    } @else {
+    <!-- Vacío -->
+    <div
+        class="mt-10 flex flex-col items-center rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center shadow-[0_2px_12px_rgba(15,23,42,0.06)]">
+        <p class="text-lg font-semibold text-slate-900">Todavía no agregaste productos</p>
+        <p class="mt-1 text-sm text-slate-500">Buscá neumáticos en el catálogo y sumalos con el botón +.</p>
+        <a routerLink="/productos"
+            class="mt-6 rounded-xl bg-emerald-700 px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-white shadow-sm transition hover:bg-emerald-800">
+            Ir al catálogo
+        </a>
+    </div>
+    }
+
+    <!-- Aviso de stock -->
+    @if (alerta(); as mensaje) {
+    <div class="fixed inset-x-0 top-24 z-50 flex justify-center px-4">
+        <div role="alert"
+            class="flex w-full max-w-md items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-[0_10px_30px_rgba(15,23,42,0.15)]">
+            <span
+                class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-amber-100 text-amber-600">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 9v4M12 17h.01" />
+                    <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+                </svg>
+            </span>
+            <p class="flex-1"><strong class="font-bold">Stock insuficiente:</strong> {{ mensaje }}</p>
+            <button type="button" (click)="cerrarAlerta()" aria-label="Cerrar aviso"
+                class="cursor-pointer rounded-md p-1 text-amber-700 transition hover:bg-amber-100">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" aria-hidden="true">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+            </button>
+        </div>
+    </div>
+    }
+</section>

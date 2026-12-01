@@ -1,0 +1,72 @@
+<div class="flex flex-wrap items-end gap-3">
+    <!-- Ancho -->
+    <label class="flex flex-col gap-1.5">
+        <span class="text-[11px] font-semibold uppercase tracking-wide text-blue-600">Ancho</span>
+        <div class="relative">
+            <select (change)="seleccionar('ancho', $event)"
+                class="h-12 w-28 cursor-pointer appearance-none rounded-xl border bg-white pl-4 pr-9 font-mono text-base font-semibold tabular-nums text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+                [class]="filtro().ancho ? 'border-blue-500 ring-2 ring-blue-100' : 'border-blue-100'">
+                <option value="" [selected]="!filtro().ancho">—</option>
+                @for (a of anchos(); track a) {
+                <option [value]="a" [selected]="a === filtro().ancho">{{ a }}</option>
+                }
+            </select>
+            <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-500"
+                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+                aria-hidden="true">
+                <path d="M6 9l6 6 6-6" />
+            </svg>
+        </div>
+    </label>
+
+    <span class="pb-3 text-lg font-bold text-blue-300">/</span>
+
+    <!-- Perfil -->
+    <label class="flex flex-col gap-1.5">
+        <span class="text-[11px] font-semibold uppercase tracking-wide text-blue-600">Perfil</span>
+        <div class="relative">
+            <select (change)="seleccionar('perfil', $event)"
+                class="h-12 w-24 cursor-pointer appearance-none rounded-xl border bg-white pl-4 pr-9 font-mono text-base font-semibold tabular-nums text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+                [class]="filtro().perfil ? 'border-blue-500 ring-2 ring-blue-100' : 'border-blue-100'">
+                <option value="" [selected]="!filtro().perfil">—</option>
+                @for (p of perfiles(); track p) {
+                <option [value]="p" [selected]="p === filtro().perfil">{{ p }}</option>
+                }
+            </select>
+            <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-500"
+                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+                aria-hidden="true">
+                <path d="M6 9l6 6 6-6" />
+            </svg>
+        </div>
+    </label>
+
+    <span class="pb-3 text-lg font-bold text-blue-300">R</span>
+
+    <!-- Rodado -->
+    <label class="flex flex-col gap-1.5">
+        <span class="text-[11px] font-semibold uppercase tracking-wide text-blue-600">Rodado</span>
+        <div class="relative">
+            <select (change)="seleccionar('rodado', $event)"
+                class="h-12 w-24 cursor-pointer appearance-none rounded-xl border bg-white pl-4 pr-9 font-mono text-base font-semibold tabular-nums text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+                [class]="filtro().rodado ? 'border-blue-500 ring-2 ring-blue-100' : 'border-blue-100'">
+                <option value="" [selected]="!filtro().rodado">—</option>
+                @for (r of rodados(); track r) {
+                <option [value]="r" [selected]="r === filtro().rodado">{{ r }}</option>
+                }
+            </select>
+            <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-500"
+                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+                aria-hidden="true">
+                <path d="M6 9l6 6 6-6" />
+            </svg>
+        </div>
+    </label>
+
+    @if (activo()) {
+    <button type="button" (click)="limpiar()"
+        class="mb-3 ml-1 cursor-pointer text-[11px] font-bold uppercase tracking-wider text-blue-600 hover:text-blue-800">
+        Limpiar medida
+    </button>
+    }
+</div>
