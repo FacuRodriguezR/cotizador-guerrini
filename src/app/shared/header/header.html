@@ -2,7 +2,7 @@
     <div
         class="mx-auto flex h-[70px] max-w-6xl items-center justify-between gap-4 rounded-full border border-slate-100 bg-white px-6 shadow-[0_4px_20px_rgb(15_23_42/0.06)]">
         <!-- Marca -->
-        <a routerLink="/home" class="flex min-w-0 items-center gap-3">
+        <a routerLink="/productos" class="flex min-w-0 items-center gap-3">
             <img src="/assets/images/icons/logoGuerrini.png" alt="Guerrini Neumáticos" class="h-6 w-auto shrink-0" />
             <span class="hidden h-7 w-px bg-slate-200 sm:block"></span>
             <span class="hidden truncate text-sm font-medium text-slate-800 sm:block">
@@ -14,8 +14,10 @@
         <div class="flex items-center gap-3">
             @if (auth.user(); as user) {
             <span class="hidden text-right leading-tight md:block">
-                <span class="block text-sm font-semibold text-slate-800">{{ user.name }}</span>
-                <span class="block text-xs text-slate-400">{{ user.email }}</span>
+                <span class="block text-sm font-semibold text-slate-800">{{ user.nombre ?? 'Cuenta ' + user.nroCuenta
+                    }}</span>
+                <span class="block text-xs text-slate-400">{{ user.contacto.correo ?? 'N° de cuenta ' + user.nroCuenta
+                    }}</span>
             </span>
             }
 

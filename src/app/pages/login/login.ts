@@ -2,8 +2,8 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
-import { AuthService } from '../../services/auth';
-
+import { AuthService, INICIO } from '../../services/auth';
+import { mensajeError } from '../../services/api-utils';
 
 @Component({
   selector: 'app-login',
@@ -21,8 +21,8 @@ export class Login {
   readonly showPassword = signal(false);
 
   readonly form = this.fb.nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(6)]],
+    usuario: ['', [Validators.required, Validators.maxLength(50)]],
+    claveWeb: ['', [Validators.required, Validators.maxLength(50)]],
   });
 
   submit(): void {
@@ -38,15 +38,17 @@ export class Login {
       .login(this.form.getRawValue())
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
+        // Hay token: entra a /home (o a la página que quería ver antes del login)
         next: () => {
-          const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/home';
-          this.router.navigateByUrl(returnUrl);
+          const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+          this.router.navigateByUrl(returnUrl ?? INICIO);
         },
-        error: (err: Error) => this.error.set(err.message ?? 'No se pudo iniciar sesión'),
+        // 401 "Credenciales inválidas", 429 "Demasiados intentos de login", etc.
+        error: (err) => this.error.set(mensajeError(err)),
       });
   }
 
-  hasError(control: 'email' | 'password', error: string): boolean {
+  hasError(control: 'usuario' | 'claveWeb', error: string): boolean {
     const c = this.form.controls[control];
     return c.touched && c.hasError(error);
   }

@@ -17,7 +17,9 @@ export interface LoginResponse {
     token: string;
 }
 
+/** GET /api/clients/me cuando el token es de un cliente */
 export interface Client {
+    esAdmin: false;
     nroCuenta: number;
     nombre: string | null;
     cuit: string | null;
@@ -39,3 +41,11 @@ export interface Client {
         correo: string | null;
     };
 }
+
+/** GET /api/clients/me cuando el token es de un administrador (rol admin_web) */
+export interface Admin {
+    esAdmin: true;
+}
+
+/** Respuesta de GET /api/clients/me */
+export type MeResponse = Client | Admin;

@@ -25,5 +25,9 @@ export const routes: Routes = [
         path: 'cotizacion',
         loadComponent: () => import('./pages/cotizacion/cotizacion').then((m) => m.Cotizacion),
     },
+    {
+        path: 'crear-usuario',
+        loadComponent: () => import('./pages/crear-usuario/crear-usuario').then((m) => m.CrearUsuario),
+    },
     { path: '**', redirectTo: 'login' },
 ];
