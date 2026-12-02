@@ -1,0 +1,86 @@
+<section class="mx-auto max-w-6xl px-4 pb-16 pt-12 font-sans text-slate-900">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900">Pedido N° {{ nroPedido() }}</h1>
+      @if (pedido(); as p) {
+        <p class="mt-1 text-sm text-slate-500">{{ fecha(p.fecha) }} · {{ p.cantidadItems }} artículos</p>
+      }
+    </div>
+
+    <a
+      routerLink="/pedidos"
+      class="flex items-center gap-2 rounded-full border border-slate-100 bg-slate-50 px-5 py-2.5 text-xs font-bold uppercase tracking-[0.15em] text-slate-600 shadow-sm transition hover:bg-slate-100"
+    >
+      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M19 12H5M12 19l-7-7 7-7" />
+      </svg>
+      Mis pedidos
+    </a>
+  </div>
+
+  @if (estado().cargando) {
+    <div class="mt-8 flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center">
+      <span class="h-7 w-7 animate-spin rounded-full border-4 border-slate-200 border-t-red-600" aria-hidden="true"></span>
+      <p class="text-sm text-slate-500">Cargando pedido…</p>
+    </div>
+  } @else if (estado().error; as error) {
+    <p role="alert" class="mt-8 rounded-2xl border border-red-200 bg-red-50 px-6 py-10 text-center text-sm text-red-700">{{ error }}</p>
+  } @else if (pedido(); as p) {
+    <article class="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.06)]">
+      <!-- Datos -->
+      <div class="grid gap-4 border-b border-slate-200 bg-slate-50/70 px-6 py-5 sm:grid-cols-3">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wide text-blue-600">Cuenta</p>
+          <p class="mt-1 font-mono font-semibold text-slate-900">{{ p.nroCuenta }}</p>
+        </div>
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wide text-blue-600">Estado</p>
+          <span
+            class="mt-1 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ring-1 ring-inset"
+            [class]="p.importado ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-amber-50 text-amber-800 ring-amber-200'"
+          >
+            {{ p.importado ? 'Procesado' : 'Pendiente' }}
+          </span>
+        </div>
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wide text-blue-600">Comentario</p>
+          <p class="mt-1 text-sm text-slate-700">{{ p.comentario ?? '—' }}</p>
+        </div>
+      </div>
+
+      <!-- Detalle -->
+      <div class="overflow-x-auto px-6 pt-5">
+        <table class="w-full min-w-[640px] text-sm">
+          <thead>
+            <tr class="border-b border-slate-300 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <th class="py-3 pr-3 text-left">Código</th>
+              <th class="px-3 py-3 text-left">Descripción</th>
+              <th class="px-3 py-3 text-center">Cant.</th>
+              <th class="px-3 py-3 text-right">P. unitario</th>
+              <th class="py-3 pl-3 text-right">Importe</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            @for (item of p.items; track item.articulo) {
+              <tr>
+                <td class="py-3 pr-3 font-mono text-slate-700">{{ item.articulo }}</td>
+                <td class="px-3 py-3 font-semibold text-slate-900">{{ item.descripcionActual ?? '—' }}</td>
+                <td class="px-3 py-3 text-center font-mono tabular-nums text-slate-900">{{ item.cantidad }}</td>
+                <td class="px-3 py-3 text-right font-mono tabular-nums text-slate-700">{{ precio(item.unitario) }}</td>
+                <td class="py-3 pl-3 text-right font-mono font-semibold tabular-nums text-slate-900">{{ precio(item.subtotal) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Total -->
+      <div class="mt-4 flex justify-end border-t border-slate-200 bg-slate-50/70 px-6 py-6">
+        <div class="flex w-full max-w-sm items-center justify-between rounded-xl bg-white px-4 py-3.5 ring-1 ring-inset ring-slate-200">
+          <span class="text-xs font-bold uppercase tracking-[0.15em] text-slate-900">Total</span>
+          <span class="font-mono text-2xl font-bold tabular-nums text-slate-900">{{ precio(p.total) }}</span>
+        </div>
+      </div>
+    </article>
+  }
+</section>
