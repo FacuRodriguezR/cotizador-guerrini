@@ -34,6 +34,20 @@
             {{ pedido.items.length }} artículos · Total <span class="font-mono font-semibold text-slate-900">{{
                 precio(pedido.total) }}</span>
         </p>
+        <!-- Estado del correo -->
+        @if (correoEnviado(); as envio) {
+        @if (envio.error) {
+        <p class="mt-5 max-w-md rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            El pedido quedó registrado, pero <strong>no se pudo enviar el correo</strong> a {{ envio.destino }}: {{
+            envio.error }}
+        </p>
+        } @else {
+        <p class="mt-5 text-sm text-emerald-800">
+            Te enviamos el detalle a <strong>{{ envio.destino }}</strong>.
+        </p>
+        }
+        }
+
         <div class="mt-6 flex flex-wrap justify-center gap-3">
             <a [routerLink]="['/pedidos', pedido.nroPedido]"
                 class="rounded-xl bg-emerald-700 px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-white shadow-sm transition hover:bg-emerald-800">
@@ -201,17 +215,12 @@
         Tu cuenta no está habilitada para realizar pedidos. Comunicate con tu vendedor.
     </p>
     }
-    @if (errorPedido(); as error) {
-    <p role="alert" class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-        <strong class="font-bold">No se pudo registrar el pedido:</strong> {{ error }}
-    </p>
-    }
 
     <!-- Acciones -->
     <div class="mt-6 flex justify-end">
         <button type="button" (click)="confirmar()" [disabled]="!puedeConfirmar()"
             class="cursor-pointer rounded-xl bg-emerald-700 px-8 py-3.5 text-sm font-bold uppercase tracking-[0.15em] text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">
-            {{ enviando() ? 'Enviando…' : 'Confirmar pedido' }}
+            Confirmar pedido
         </button>
     </div>
     } @else {
@@ -225,6 +234,13 @@
             Ir al catálogo
         </a>
     </div>
+    }
+
+    <!-- Popup: correo para enviar el detalle -->
+    @if (popupAbierto()) {
+    <app-confirmar-pedido [correoInicial]="auth.user()?.contacto?.correo" [articulos]="cotizacion.items().length"
+        [unidades]="cotizacion.totalUnidades()" [total]="precio(cotizacion.total())" [enviando]="enviando()"
+        [error]="errorPedido()" (confirmar)="confirmarYEnviar($event)" (cancelar)="cerrarPopup()" />
     }
 
     <!-- Aviso de stock -->

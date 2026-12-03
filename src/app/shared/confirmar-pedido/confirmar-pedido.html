@@ -1,0 +1,91 @@
+<!-- Fondo -->
+<div class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 backdrop-blur-sm sm:items-center sm:p-4"
+    (click)="onCancelar()">
+    <!-- Panel -->
+    <div role="dialog" aria-modal="true" aria-labelledby="confirmar-titulo"
+        class="w-full max-w-md overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-[0_20px_60px_rgba(15,23,42,0.25)] sm:rounded-2xl"
+        (click)="$event.stopPropagation()">
+        <div class="h-1 bg-red-600"></div>
+
+        <form class="p-6" (submit)="$event.preventDefault(); onConfirmar()" novalidate>
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-[11px] font-bold uppercase tracking-[0.25em] text-red-600">Confirmar pedido</p>
+                    <h2 id="confirmar-titulo" class="mt-1 text-xl font-bold text-slate-900">¿A dónde enviamos el
+                        detalle?</h2>
+                </div>
+                <button type="button" (click)="onCancelar()" [disabled]="enviando()" aria-label="Cerrar"
+                    class="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-slate-100 bg-slate-50 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-50">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Resumen -->
+            <dl class="mt-5 grid grid-cols-3 gap-2 text-center">
+                <div class="rounded-xl bg-slate-50 px-2 py-3 ring-1 ring-inset ring-slate-200">
+                    <dt class="text-[10px] font-semibold uppercase tracking-wide text-blue-600">Artículos</dt>
+                    <dd class="mt-1 font-mono text-lg font-bold text-slate-900">{{ articulos() }}</dd>
+                </div>
+                <div class="rounded-xl bg-slate-50 px-2 py-3 ring-1 ring-inset ring-slate-200">
+                    <dt class="text-[10px] font-semibold uppercase tracking-wide text-blue-600">Unidades</dt>
+                    <dd class="mt-1 font-mono text-lg font-bold text-slate-900">{{ unidades() }}</dd>
+                </div>
+                <div class="rounded-xl bg-emerald-50 px-2 py-3 ring-1 ring-inset ring-emerald-200">
+                    <dt class="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Total</dt>
+                    <dd class="mt-1 truncate font-mono text-lg font-bold text-slate-900">{{ total() }}</dd>
+                </div>
+            </dl>
+
+            <!-- Correo -->
+            <label for="correo-pedido"
+                class="mb-2 mt-5 block text-xs font-semibold uppercase tracking-wider text-slate-500">Correo
+                electrónico</label>
+            <input id="correo-pedido" type="email" autocomplete="email" [formControl]="correo"
+                placeholder="nombre@empresa.com"
+                class="w-full rounded-xl border px-4 py-3 text-base text-slate-800 outline-none transition placeholder:text-slate-400 focus:ring-4"
+                [class]="correo.touched && correo.invalid ? 'border-red-400 focus:ring-red-100' : 'border-slate-200 focus:border-emerald-600 focus:ring-emerald-100'" />
+            @if (correo.touched && correo.hasError('required')) {
+            <small class="mt-1.5 block text-xs text-red-600">Ingresá un correo</small>
+            } @else if (correo.touched && correo.hasError('email')) {
+            <small class="mt-1.5 block text-xs text-red-600">El formato del correo no es válido</small>
+            } @else {
+            <small class="mt-1.5 block text-xs text-slate-400">Vamos a grabar el pedido y enviarte el detalle a este
+                correo.</small>
+            }
+
+            <!-- Error al grabar -->
+            @if (error(); as mensaje) {
+            <div role="alert"
+                class="mt-4 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <svg class="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M12 8v4M12 16h.01" />
+                </svg>
+                <span><strong class="font-bold">No se pudo registrar el pedido:</strong> {{ mensaje }}</span>
+            </div>
+            }
+
+            <!-- Acciones -->
+            <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <button type="button" (click)="onCancelar()" [disabled]="enviando()"
+                    class="cursor-pointer rounded-xl border border-slate-200 bg-white px-5 py-3 text-xs font-bold uppercase tracking-[0.15em] text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
+                    Cancelar
+                </button>
+                <button type="submit" [disabled]="enviando()"
+                    class="flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-3 text-xs font-bold uppercase tracking-[0.15em] text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-progress disabled:opacity-60">
+                    @if (enviando()) {
+                    <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                        aria-hidden="true"></span>
+                    Enviando…
+                    } @else {
+                    Confirmar y enviar
+                    }
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

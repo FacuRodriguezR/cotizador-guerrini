@@ -1,33 +1,41 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { catchError, finalize, map, of, switchMap } from 'rxjs';
 import { Article, SUCURSALES_STOCK, stockTotal } from '../../interface/articulos';
 import { OrderResponse } from '../../interface/pedidos';
 import { mensajeError } from '../../services/api-utils';
 import { AuthService } from '../../services/auth';
 import { CatalogoService, imagenArticulo, medidaTexto } from '../../services/catalogo';
+import { CorreoService } from '../../services/correo';
 import { CotizacionService, MAX_CANTIDAD } from '../../services/cotizacion';
+import { ConfirmarPedido } from '../../shared/confirmar-pedido/confirmar-pedido';
 
 const MAX_COMENTARIO = 2000;
 
 @Component({
   selector: 'app-cotizacion',
-  imports: [RouterLink],
+  imports: [RouterLink, ConfirmarPedido],
   templateUrl: './cotizacion.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Cotizacion {
   protected readonly cotizacion = inject(CotizacionService);
   protected readonly auth = inject(AuthService);
+  private readonly correo = inject(CorreoService);
   protected readonly imagen = imagenArticulo;
   protected readonly medida = medidaTexto;
   protected readonly maxComentario = MAX_COMENTARIO;
 
-  // ---- Confirmación (POST /api/orders) ----
+  // ---- Confirmación (POST /api/orders + correo) ----
   readonly comentario = signal('');
   readonly enviando = signal(false);
   readonly errorPedido = signal<string | null>(null);
   readonly pedidoCreado = signal<OrderResponse | null>(null);
+
+  /** Popup que pide el correo */
+  readonly popupAbierto = signal(false);
+  /** Resultado del envío del correo: a qué dirección y si falló, por qué */
+  readonly correoEnviado = signal<{ destino: string; error: string | null } | null>(null);
 
   readonly puedeConfirmar = computed(
     () => this.cotizacion.items().length > 0 && this.auth.puedeComprar() && !this.enviando(),
@@ -69,21 +77,45 @@ export class Cotizacion {
     this.comentario.set((event.target as HTMLTextAreaElement).value.slice(0, MAX_COMENTARIO));
   }
 
+  /** Botón "Confirmar pedido": abre el popup del correo */
   confirmar(): void {
     if (!this.puedeConfirmar()) return;
+    this.errorPedido.set(null);
+    this.popupAbierto.set(true);
+  }
 
+  cerrarPopup(): void {
+    if (!this.enviando()) this.popupAbierto.set(false);
+  }
+
+  /**
+   * 1) Graba el pedido (POST /api/orders).
+   * 2) Envía el detalle al correo. Si el correo falla, el pedido igual queda grabado.
+   */
+  confirmarYEnviar(destino: string): void {
     this.enviando.set(true);
     this.errorPedido.set(null);
 
     this.cotizacion
       .confirmar(this.comentario())
-      .pipe(finalize(() => this.enviando.set(false)))
-      .subscribe({
-        next: (pedido) => {
+      .pipe(
+        switchMap((pedido) => {
           this.pedidoCreado.set(pedido);
+          return this.correo.enviarPedido(destino, pedido, this.auth.user()).pipe(
+            map(() => ({ destino, error: null })),
+            catchError((err) => of({ destino, error: mensajeError(err) })),
+          );
+        }),
+        finalize(() => this.enviando.set(false)),
+      )
+      .subscribe({
+        next: (resultado) => {
+          this.correoEnviado.set(resultado);
           this.comentario.set('');
+          this.popupAbierto.set(false);
         },
-        // 403 "El cliente no puede comprar", 404 "Artículo X no encontrado", etc.
+        // Falló el POST /api/orders: el popup queda abierto con el error
+        // (403 "El cliente no puede comprar", 404 "Artículo X no encontrado", etc.)
         error: (err) => this.errorPedido.set(mensajeError(err)),
       });
   }
