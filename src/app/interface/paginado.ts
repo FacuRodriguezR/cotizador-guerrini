@@ -11,3 +11,10 @@ export interface Paginated<T> {
     data: T[];
     meta: PaginationMeta;
 }
+
+export interface PaginationQuery {
+    /** Default 1 */
+    page?: number;
+    /** Default 20, máximo 100 */
+    limit?: number;
+}

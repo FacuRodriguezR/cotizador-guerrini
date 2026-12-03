@@ -1,4 +1,4 @@
-@let n = neumatico();
+@let art = a();
 
 <!-- Fondo -->
 <div class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 backdrop-blur-sm sm:items-center sm:p-4"
@@ -11,10 +11,19 @@
         <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
             <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
+                    @if (art.proveedor) {
                     <span
                         class="rounded-md bg-slate-100 px-2 py-1 text-xs font-bold uppercase tracking-wider text-slate-700">
-                        {{ n.proveedor }}
+                        {{ art.proveedor }}
                     </span>
+                    }
+                    @if (grupo(); as g) {
+                    <span
+                        class="rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ring-1 ring-inset"
+                        [class]="g === 'A' ? 'bg-blue-50 text-blue-700 ring-blue-200' : g === 'B' ? 'bg-violet-50 text-violet-700 ring-violet-200' : 'bg-slate-100 text-slate-600 ring-slate-200'">
+                        Grupo {{ g }}
+                    </span>
+                    }
                     <span
                         class="rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ring-1 ring-inset"
                         [class]="estadoStock().clase">
@@ -22,11 +31,11 @@
                     </span>
                 </div>
                 <h2 id="detalle-titulo" class="mt-2 text-xl font-bold leading-tight text-slate-900">
-                    {{ n.medida }} <span class="text-slate-400">·</span> {{ n.diseno }}
+                    {{ art.descripcion ?? 'Artículo ' + art.articulo }}
                 </h2>
                 <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                    Código <span class="ml-1 font-mono text-sm normal-case tracking-normal text-slate-700">{{ n.articulo
-                        }}</span>
+                    Código <span class="ml-1 font-mono text-sm normal-case tracking-normal text-slate-700">{{
+                        art.articulo }}</span>
                 </p>
             </div>
 
@@ -46,7 +55,17 @@
                 <div class="flex flex-col gap-4">
                     <div
                         class="flex aspect-square items-center justify-center rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <img [src]="imagen()" [alt]="n.medida + ' ' + n.diseno" class="h-full w-full object-contain" />
+                        @if (imagen(); as src) {
+                        <img [src]="src" [alt]="art.descripcion ?? ''" class="h-full w-full object-contain" />
+                        } @else {
+                        <svg viewBox="0 0 48 48" class="h-32 w-32" aria-hidden="true">
+                            <circle cx="24" cy="24" r="21" fill="#1e293b" />
+                            <circle cx="24" cy="24" r="13" fill="none" stroke="#475569" stroke-width="3"
+                                stroke-dasharray="4 3" />
+                            <circle cx="24" cy="24" r="8" fill="#e2e8f0" />
+                            <circle cx="24" cy="24" r="2.5" fill="#1e293b" />
+                        </svg>
+                        }
                     </div>
 
                     @if (medida(); as m) {
@@ -54,28 +73,21 @@
                         <div class="rounded-xl border border-slate-200 bg-white px-2 py-3 text-center shadow-sm">
                             <p class="text-[10px] font-semibold uppercase tracking-wide text-blue-600">Ancho</p>
                             <p class="mt-1 text-lg font-bold tabular-nums text-slate-900">{{ m.ancho }}</p>
-                            <p class="text-[10px] text-slate-400">mm</p>
                         </div>
                         <div class="rounded-xl border border-slate-200 bg-white px-2 py-3 text-center shadow-sm">
                             <p class="text-[10px] font-semibold uppercase tracking-wide text-blue-600">Perfil</p>
-                            <p class="mt-1 text-lg font-bold tabular-nums text-slate-900">{{ m.perfil }}</p>
-                            <p class="text-[10px] text-slate-400">%</p>
+                            <p class="mt-1 text-lg font-bold tabular-nums text-slate-900">{{ m.perfil || '—' }}</p>
                         </div>
                         <div class="rounded-xl border border-slate-200 bg-white px-2 py-3 text-center shadow-sm">
                             <p class="text-[10px] font-semibold uppercase tracking-wide text-blue-600">Rodado</p>
                             <p class="mt-1 text-lg font-bold tabular-nums text-slate-900">{{ m.rodado }}</p>
-                            <p class="text-[10px] text-slate-400">pulg.</p>
                         </div>
                     </div>
                     }
                 </div>
 
-                <!-- Ficha + precios -->
+                <!-- Ficha + precio -->
                 <div class="flex flex-col gap-5">
-                    @if (n.descripcion) {
-                    <p class="text-sm leading-relaxed text-slate-600">{{ n.descripcion }}</p>
-                    }
-
                     <div>
                         <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Características
                         </h3>
@@ -88,24 +100,28 @@
                                 <dd class="text-right font-semibold text-slate-900">{{ f.valor }}</dd>
                             </div>
                             }
+                            @if (estado().cargando) {
+                            <div class="flex items-center gap-2 px-4 py-2.5 text-xs text-slate-400">
+                                <span
+                                    class="h-3 w-3 animate-spin rounded-full border-2 border-slate-200 border-t-slate-500"
+                                    aria-hidden="true"></span>
+                                Cargando datos comerciales…
+                            </div>
+                            } @else if (estado().error; as error) {
+                            <p class="px-4 py-2.5 text-xs text-red-600">{{ error }}</p>
+                            }
                         </dl>
                     </div>
 
-                    <div class="space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-                        <div class="flex items-center justify-between px-2 text-sm text-slate-500">
-                            <span>Precio regular</span>
-                            <span class="font-mono tabular-nums">{{ precio(n.precio) }}</span>
+                    <div
+                        class="flex items-center justify-between rounded-xl bg-emerald-50 px-4 py-3.5 ring-1 ring-inset ring-emerald-200">
+                        <div>
+                            <p class="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Precio
+                                sugerido</p>
+                            <p class="text-xs text-slate-500">Por unidad</p>
                         </div>
-                        <div
-                            class="flex items-center justify-between gap-2 rounded-lg bg-emerald-50 px-3 py-2.5 ring-1 ring-inset ring-emerald-200">
-                            <span class="text-sm font-bold text-slate-900">Precio contado</span>
-                            <span
-                                class="rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
-                                {{ descuento }}% off
-                            </span>
-                            <span class="ml-auto font-mono text-lg font-bold tabular-nums text-slate-900">{{
-                                precio(contado()) }}</span>
-                        </div>
+                        <span class="font-mono text-2xl font-bold tabular-nums text-slate-900">{{ precio(art.precio)
+                            }}</span>
                     </div>
                 </div>
             </div>
@@ -115,20 +131,19 @@
                 <div class="mb-3 flex items-center justify-between">
                     <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Stock por sucursal</h3>
                     <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                        Total disponible <span
-                            class="ml-1 font-mono text-sm normal-case tracking-normal text-slate-900">{{ stockTotal()
-                            }}</span>
+                        Total <span class="ml-1 font-mono text-sm normal-case tracking-normal text-slate-900">{{
+                            stockTotal() }}</span>
                     </span>
                 </div>
-                <div class="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-9">
-                    @for (s of sucursales; track s.nombre; let i = $index) {
+                <div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                    @for (s of sucursales; track s.campo) {
                     <div class="rounded-xl border border-slate-200 bg-white px-2 py-2.5 text-center shadow-sm">
                         <p class="truncate text-[10px] font-semibold uppercase tracking-wide text-orange-600">{{
                             s.nombre }}</p>
                         <span
                             class="mt-1.5 inline-block min-w-10 rounded-full px-2 py-0.5 text-sm font-bold tabular-nums"
-                            [class]="claseStock(n.stock[i], s.semaforo)">
-                            {{ n.stock[i] }}
+                            [class]="claseStock(art[s.campo])">
+                            {{ art[s.campo] }}
                         </span>
                     </div>
                     }

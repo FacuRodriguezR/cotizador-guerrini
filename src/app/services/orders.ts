@@ -1,14 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import {
-  CreateOrderRequest,
-  OrderDetail,
-  OrderResponse,
-  OrderSummary,
-  OrdersQuery,
-  Paginated,
-} from '../interface/api';
+import { CreateOrderRequest, OrderDetail, OrderResponse, OrderSummary, OrdersQuery } from '../interface/pedidos';
+import { Paginated } from '../interface/paginado';
 import { api, toParams } from './api-utils';
 
 @Injectable({ providedIn: 'root' })

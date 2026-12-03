@@ -1,15 +1,30 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { SUCURSALES, imagenNeumatico, NEUMATICOS, FiltroMedida, FILTRO_MEDIDA_VACIO, Neumatico, coincideMedida } from '../../interface/catalogo';
-import { CotizacionService } from '../../services/cotizacion';
+import { Article, SUCURSALES_STOCK, grupoDeArticulo, gruposDeAgrupamiento } from '../../interface/articulos';
+import { AuthService } from '../../services/auth';
+import {
+  CatalogoService,
+  FILTRO_MEDIDA_VACIO,
+  FiltroMedida,
+  coincideMedida,
+  imagenArticulo,
+  medidaTexto,
+} from '../../services/catalogo';
+import { CotizacionService, MAX_ITEMS_PEDIDO } from '../../services/cotizacion';
 import { BuscadorMedida } from '../../shared/buscador-medida/buscador-medida';
 import { ProductDetail } from '../product-detail/product-detail';
 
-
 /** Minúsculas y sin tildes, para comparar sin importar cómo se escribió */
 function normalizar(texto: string): string {
-  return texto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  return texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
+
+/** Marca del artículo (el proveedor), normalizada para agrupar */
+function marcaDe(a: Article): string {
+  return a.proveedor?.trim().toUpperCase() || 'SIN MARCA';
+}
+
+const FILAS_POR_TANDA = 50;
 
 @Component({
   selector: 'app-products',
@@ -18,35 +33,84 @@ function normalizar(texto: string): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Products {
+  protected readonly catalogo = inject(CatalogoService);
+  private readonly auth = inject(AuthService);
   private readonly cotizacionService = inject(CotizacionService);
 
-  readonly sucursales = SUCURSALES;
-  readonly imagen = imagenNeumatico;
-  private readonly neumaticos = signal(NEUMATICOS);
+  readonly sucursales = SUCURSALES_STOCK;
+  readonly imagen = imagenArticulo;
+  readonly medida = medidaTexto;
+
   readonly busqueda = signal('');
-  readonly neumaticosLista = this.neumaticos.asReadonly();
 
-  /** Filtro del buscador por medida (ancho / perfil / rodado) */
+  // ---- Grupos de proveedor (A / B): etiqueta del título y columna Grupo ----
+
+  /** Grupos que ve el cliente según su agrupamiento ("GRUPO A/B" → A y B) */
+  readonly gruposCliente = computed(() => {
+    const delCliente = gruposDeAgrupamiento(this.auth.user()?.agrupamiento);
+    if (delCliente.length) return delCliente;
+    // Si el agrupamiento no se pudo leer, se usan los grupos que vinieron en el catálogo
+    const enCatalogo = this.catalogo.articulos().map((a) => grupoDeArticulo(a)).filter((g): g is string => !!g);
+    return [...new Set(enCatalogo)].sort();
+  });
+  /** Texto para mostrar: "A", "B" o "A/B" */
+  readonly etiquetaGrupos = computed(() => this.gruposCliente().join('/'));
+
+  grupo(a: Article): string | null {
+    return grupoDeArticulo(a);
+  }
+
+  /** A en azul, B en violeta, cualquier otro en gris */
+  claseGrupo(grupo: string | null): string {
+    if (grupo === 'A') return 'bg-blue-50 text-blue-700 ring-blue-200';
+    if (grupo === 'B') return 'bg-violet-50 text-violet-700 ring-violet-200';
+    return 'bg-slate-100 text-slate-600 ring-slate-200';
+  }
+
+  // ---- Filtro por marca ----
+
+  /** 'todas' o el nombre de una marca */
+  readonly marcaFiltro = signal<string>('todas');
+
+  /** Marcas del catálogo con su cantidad de artículos, de la que más tiene a la que menos */
+  readonly marcas = computed(() => {
+    const conteo = new Map<string, number>();
+    for (const a of this.catalogo.articulos()) {
+      const marca = marcaDe(a);
+      conteo.set(marca, (conteo.get(marca) ?? 0) + 1);
+    }
+    return [...conteo]
+      .map(([nombre, cantidad]) => ({ nombre, cantidad }))
+      .sort((x, y) => y.cantidad - x.cantidad || x.nombre.localeCompare(y.nombre, 'es'));
+  });
+
+  /** Catálogo filtrado por marca (base del resto de los filtros y del buscador por medida) */
+  readonly porMarca = computed(() => {
+    const m = this.marcaFiltro();
+    const articulos = this.catalogo.articulos();
+    return m === 'todas' ? articulos : articulos.filter((a) => marcaDe(a) === m);
+  });
+
+  elegirMarca(marca: string): void {
+    this.marcaFiltro.set(marca);
+  }
+
+  // ---- Búsqueda ----
+
   readonly filtroMedida = signal<FiltroMedida>(FILTRO_MEDIDA_VACIO);
-
-  /** Neumático abierto en el popup de detalle (null = cerrado) */
-  readonly seleccionado = signal<Neumatico | null>(null);
-
-  abrirDetalle(n: Neumatico): void {
-    this.seleccionado.set(n);
-  }
-
-  cerrarDetalle(): void {
-    this.seleccionado.set(null);
-  }
+  readonly seleccionado = signal<Article | null>(null);
+  readonly aviso = signal<string | null>(null);
 
   /** Map articulo → cantidad. El template usa cotizacion().size */
   readonly cotizacion = this.cotizacionService.cantidades;
 
+  constructor() {
+    this.catalogo.cargar();
+  }
+
   readonly filtrados = computed(() => {
-    // Primero el buscador por medida, después el de texto
     const filtro = this.filtroMedida();
-    const base = this.neumaticos().filter((n) => coincideMedida(n, filtro));
+    const base = this.porMarca().filter((a) => coincideMedida(a, filtro));
 
     const q = normalizar(this.busqueda()).trim();
     if (!q) return base;
@@ -57,18 +121,27 @@ export class Products {
       .replace(/r(?=\d)/g, ' ')
       .split(/\s+/)
       .filter(Boolean);
-
     // "1756514" → compara solo los dígitos de la medida
     const soloDigitos = q.replace(/\D/g, '');
 
-    return base.filter((n) => {
-      const texto = normalizar(`${n.articulo} ${n.proveedor} ${n.medida} ${n.diseno}`).replace(/[\/\-]/g, ' ');
+    return base.filter((a) => {
+      const texto = normalizar(
+        `${a.articulo} ${a.descripcion ?? ''} ${a.proveedor ?? ''} ${medidaTexto(a)} ${a.medidas.diseno ?? ''}`,
+      ).replace(/[\/\-]/g, ' ');
       const coincideTokens = tokens.every((t) => texto.includes(t));
       const coincideMedidaJunta =
-        soloDigitos.length >= 3 && n.medida.replace(/\D/g, '').startsWith(soloDigitos);
+        soloDigitos.length >= 3 && medidaTexto(a).replace(/\D/g, '').startsWith(soloDigitos);
       return coincideTokens || coincideMedidaJunta;
     });
   });
+
+  /** Se muestran de a 50 filas; vuelve a 50 cada vez que cambian los filtros */
+  readonly limite = linkedSignal({ source: this.filtrados, computation: () => FILAS_POR_TANDA });
+  readonly visibles = computed(() => this.filtrados().slice(0, this.limite()));
+
+  verMas(): void {
+    this.limite.update((n) => n + FILAS_POR_TANDA);
+  }
 
   private readonly formatoPrecio = new Intl.NumberFormat('es-AR', {
     style: 'currency',
@@ -84,21 +157,27 @@ export class Products {
     this.busqueda.set((event.target as HTMLInputElement).value);
   }
 
+  abrirDetalle(a: Article): void {
+    this.seleccionado.set(a);
+  }
+
+  cerrarDetalle(): void {
+    this.seleccionado.set(null);
+  }
+
   estaCotizado(articulo: number): boolean {
     return this.cotizacionService.esta(articulo);
   }
 
-  toggleCotizar(articulo: number): void {
-    this.cotizacionService.toggle(articulo);
+  toggleCotizar(a: Article): void {
+    if (!this.cotizacionService.toggle(a)) {
+      this.aviso.set(`La cotización admite hasta ${MAX_ITEMS_PEDIDO} artículos distintos.`);
+      setTimeout(() => this.aviso.set(null), 4000);
+    }
   }
 
   /** Rojo: sin stock o negativo · Ámbar: stock bajo · Verde: stock OK */
-  claseStock(valor: number, semaforo: boolean): string {
-    if (!semaforo) {
-      return valor < 0
-        ? 'bg-slate-100 text-red-700 ring-1 ring-inset ring-slate-200'
-        : 'bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200';
-    }
+  claseStock(valor: number): string {
     if (valor <= 0) return 'bg-red-100 text-red-700 ring-1 ring-inset ring-red-200';
     if (valor <= 10) return 'bg-amber-100 text-amber-800 ring-1 ring-inset ring-amber-200';
     return 'bg-emerald-100 text-emerald-800 ring-1 ring-inset ring-emerald-200';

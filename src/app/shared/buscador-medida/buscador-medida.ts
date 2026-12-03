@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
-import { Neumatico, parsearMedida, MedidaParseada, FILTRO_MEDIDA_VACIO, FiltroMedida } from '../../interface/catalogo';
-
+import { Article } from '../../interface/articulos';
+import { FILTRO_MEDIDA_VACIO, FiltroMedida, MedidaArticulo, medidaDe } from '../../services/catalogo';
 
 type Campo = keyof FiltroMedida;
 const CAMPOS: Campo[] = ['ancho', 'perfil', 'rodado'];
@@ -15,14 +15,14 @@ const CAMPOS: Campo[] = ['ancho', 'perfil', 'rodado'];
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BuscadorMedida {
-  readonly neumaticos = input.required<Neumatico[]>();
+  readonly articulos = input.required<Article[]>();
   readonly filtro = model<FiltroMedida>(FILTRO_MEDIDA_VACIO);
 
   /** Medidas del catálogo ya desarmadas en ancho/perfil/rodado */
   private readonly medidas = computed(() =>
-    this.neumaticos()
-      .map((n) => parsearMedida(n.medida))
-      .filter((m): m is MedidaParseada => m !== null),
+    this.articulos()
+      .map((a) => medidaDe(a))
+      .filter((m): m is MedidaArticulo => m !== null),
   );
 
   readonly anchos = computed(() => this.opciones('ancho'));
@@ -45,7 +45,8 @@ export class BuscadorMedida {
     const f = this.filtro();
     const valores = this.medidas()
       .filter((m) => CAMPOS.every((c) => c === campo || !f[c] || m[c] === f[c]))
-      .map((m) => m[campo]);
+      .map((m) => m[campo])
+      .filter(Boolean);
     return [...new Set(valores)].sort((a, b) => Number(a) - Number(b));
   }
 }

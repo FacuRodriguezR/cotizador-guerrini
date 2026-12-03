@@ -1,5 +1,5 @@
 <section class="mx-auto max-w-6xl px-4 pb-16 pt-12 font-sans text-slate-900">
-    <!-- Encabezado de página -->
+    <!-- Encabezado -->
     <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-slate-900">Tu cotización</h1>
@@ -18,11 +18,37 @@
         </a>
     </div>
 
-    @if (cotizacion.items().length) {
+    @if (pedidoCreado(); as pedido) {
+    <!-- Pedido confirmado -->
+    <div
+        class="mt-8 flex flex-col items-center rounded-2xl border border-emerald-200 bg-emerald-50/60 px-6 py-14 text-center shadow-[0_2px_12px_rgba(15,23,42,0.06)]">
+        <span class="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600 text-white">
+            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12l5 5L20 7" />
+            </svg>
+        </span>
+        <p class="mt-4 text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Pedido registrado</p>
+        <p class="mt-1 text-2xl font-bold text-slate-900">N° {{ pedido.nroPedido }}</p>
+        <p class="mt-1 text-sm text-slate-500">
+            {{ pedido.items.length }} artículos · Total <span class="font-mono font-semibold text-slate-900">{{
+                precio(pedido.total) }}</span>
+        </p>
+        <div class="mt-6 flex flex-wrap justify-center gap-3">
+            <a [routerLink]="['/pedidos', pedido.nroPedido]"
+                class="rounded-xl bg-emerald-700 px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-white shadow-sm transition hover:bg-emerald-800">
+                Ver pedido
+            </a>
+            <a routerLink="/productos"
+                class="rounded-xl border border-slate-200 bg-white px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-slate-700 shadow-sm transition hover:bg-slate-50">
+                Seguir cotizando
+            </a>
+        </div>
+    </div>
+    } @else if (cotizacion.items().length) {
     <!-- Comprobante -->
     <article
         class="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.06)]">
-        <!-- Detalle -->
         <div class="flex items-center justify-between px-6 pb-2 pt-5">
             <h2 class="text-xs font-bold uppercase tracking-[0.25em] text-slate-400">Detalle</h2>
             <button type="button" (click)="cotizacion.limpiar()"
@@ -41,29 +67,37 @@
                         <th class="px-3 py-3 text-left">Stock</th>
                         <th class="px-3 py-3 text-center">Cant.</th>
                         <th class="px-3 py-3 text-right">P. unitario</th>
-                        <th class="px-3 py-3 text-right">Bonif.</th>
                         <th class="px-3 py-3 text-right">Importe</th>
                         <th class="w-10 py-3 pl-3"><span class="sr-only">Quitar</span></th>
                     </tr>
                 </thead>
 
                 <tbody class="divide-y divide-slate-100">
-                    @for (item of cotizacion.items(); track item.neumatico.articulo) {
-                    @let n = item.neumatico;
-                    @let stock = estadoStock(n);
+                    @for (item of cotizacion.items(); track item.articulo.articulo) {
+                    @let a = item.articulo;
 
                     <tr class="align-middle">
-                        <td class="py-3 pr-3 font-mono text-slate-700">{{ n.articulo }}</td>
+                        <td class="py-3 pr-3 font-mono text-slate-700">{{ a.articulo }}</td>
 
                         <td class="px-3 py-3">
                             <div class="flex items-center gap-3">
-                                <img [src]="imagen(n)" [alt]="" loading="lazy"
-                                    class="h-10 w-10 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-0.5" />
+                                <div
+                                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-0.5">
+                                    @if (imagen(a); as src) {
+                                    <img [src]="src" alt="" loading="lazy" class="h-full w-full object-contain" />
+                                    } @else {
+                                    <span class="h-6 w-6 rounded-full border-4 border-slate-700 bg-slate-200"
+                                        aria-hidden="true"></span>
+                                    }
+                                </div>
                                 <div class="min-w-0">
-                                    <p class="font-semibold text-slate-900">
-                                        {{ n.medida }} <span class="text-slate-400">·</span> {{ n.diseno }}
+                                    <p class="font-semibold text-slate-900">{{ a.descripcion ?? 'Artículo ' + a.articulo
+                                        }}</p>
+                                    <p class="mt-0.5 text-xs text-slate-500">
+                                        {{ a.proveedor ?? '' }}
+                                        @if (medida(a)) { · {{ medida(a) }} }
+                                        @if (a.medidas.diseno) { · {{ a.medidas.diseno }} }
                                     </p>
-                                    <p class="mt-0.5 text-xs text-slate-500">{{ n.proveedor }}</p>
                                 </div>
                             </div>
                         </td>
@@ -73,13 +107,13 @@
                             <div class="flex items-center gap-2">
                                 <span
                                     class="inline-block min-w-11 rounded-full px-2.5 py-1 text-center text-sm font-bold tabular-nums ring-1 ring-inset"
-                                    [class]="stock.clase">
-                                    {{ stockDe(n) }}
+                                    [class]="estadoStock(a)">
+                                    {{ stockDe(a) }}
                                 </span>
                                 <span
                                     class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">unid.</span>
                             </div>
-                            @let sucursales = sucursalesConStock(n);
+                            @let sucursales = sucursalesConStock(a);
                             @if (sucursales.length) {
                             <p class="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
                                 @for (s of sucursales; track s.nombre) {
@@ -96,32 +130,25 @@
 
                         <td class="px-3 py-3">
                             <div class="mx-auto flex w-fit items-center rounded-full border border-slate-200 bg-white">
-                                <button type="button" (click)="cotizacion.sumar(n.articulo, -1)"
+                                <button type="button" (click)="cotizacion.sumar(a.articulo, -1)"
                                     [disabled]="item.cantidad <= 1" aria-label="Restar uno"
                                     class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent">−</button>
-                                <input type="number" min="1" [max]="stockDe(n)" [value]="item.cantidad"
-                                    (change)="onCantidad(n, $event)" aria-label="Cantidad"
-                                    class="w-9 bg-transparent text-center text-sm font-bold tabular-nums text-slate-900 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
-                                <button type="button" (click)="sumar(n, 1)" aria-label="Sumar uno"
+                                <input type="number" min="1" [max]="stockDe(a)" [value]="item.cantidad"
+                                    (change)="onCantidad(a, $event)" aria-label="Cantidad"
+                                    class="w-12 bg-transparent text-center text-sm font-bold tabular-nums text-slate-900 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
+                                <button type="button" (click)="sumar(a, 1)" aria-label="Sumar uno"
                                     class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full font-bold text-blue-600 transition hover:bg-blue-50">+</button>
                             </div>
                         </td>
 
-                        <td class="px-3 py-3 text-right font-mono tabular-nums text-slate-700">{{ precio(n.precio) }}
+                        <td class="px-3 py-3 text-right font-mono tabular-nums text-slate-700">{{ precio(a.precio) }}
                         </td>
-                        <td class="px-3 py-3 text-right">
-                            <span
-                                class="rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-xs font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">
-                                {{ descuento }}%
-                            </span>
-                        </td>
-                        <td class="px-3 py-3 text-right font-mono font-semibold tabular-nums text-slate-900">
-                            {{ precio(precioContado(n.precio) * item.cantidad) }}
-                        </td>
+                        <td class="px-3 py-3 text-right font-mono font-semibold tabular-nums text-slate-900">{{
+                            precio(a.precio * item.cantidad) }}</td>
 
                         <td class="py-3 pl-3 text-right">
-                            <button type="button" (click)="cotizacion.quitar(n.articulo)"
-                                [attr.aria-label]="'Quitar ' + n.articulo + ' de la cotización'"
+                            <button type="button" (click)="cotizacion.quitar(a.articulo)"
+                                [attr.aria-label]="'Quitar ' + a.articulo + ' de la cotización'"
                                 class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600">
                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -135,41 +162,56 @@
             </table>
         </div>
 
-        <!-- Totales -->
-        <div class="mt-4 flex justify-end border-t border-slate-200 bg-slate-50/70 px-6 py-6">
-            <dl class="w-full max-w-sm space-y-2.5 text-sm">
-                <div class="flex justify-between text-slate-500">
-                    <dt>Subtotal</dt>
-                    <dd class="font-mono tabular-nums text-slate-900">{{ precio(cotizacion.totalRegular()) }}</dd>
-                </div>
-                <div class="flex justify-between text-emerald-700">
-                    <dt>Bonificación contado ({{ descuento }}%)</dt>
-                    <dd class="font-mono tabular-nums">−{{ precio(bonificacion()) }}</dd>
-                </div>
-                <div class="flex justify-between border-t border-slate-200 pt-2.5 text-slate-500">
-                    <dt>Neto gravado</dt>
-                    <dd class="font-mono tabular-nums text-slate-900">{{ precio(netoGravado()) }}</dd>
-                </div>
-                <div class="flex justify-between text-slate-500">
-                    <dt>IVA {{ ivaPct }}%</dt>
-                    <dd class="font-mono tabular-nums text-slate-900">{{ precio(montoIva()) }}</dd>
-                </div>
+        <!-- Comentario + totales -->
+        <div class="mt-4 grid gap-6 border-t border-slate-200 bg-slate-50/70 px-6 py-6 md:grid-cols-[1fr_340px]">
+            <label class="flex flex-col gap-2">
+                <span class="text-[11px] font-semibold uppercase tracking-wide text-blue-600">Comentario
+                    (opcional)</span>
+                <textarea rows="4" [value]="comentario()" (input)="onComentario($event)"
+                    [attr.maxlength]="maxComentario" placeholder="Ej.: entregar en sucursal, horario de recepción…"
+                    class="resize-none rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100"></textarea>
+                <span class="self-end text-[11px] text-slate-400">{{ comentario().length }} / {{ maxComentario }}</span>
+            </label>
 
+            <dl class="space-y-2.5 text-sm">
+                <div class="flex justify-between text-slate-500">
+                    <dt>Unidades</dt>
+                    <dd class="font-mono tabular-nums text-slate-900">{{ cotizacion.totalUnidades() }}</dd>
+                </div>
+                <div class="flex justify-between text-slate-500">
+                    <dt>Artículos</dt>
+                    <dd class="font-mono tabular-nums text-slate-900">{{ cotizacion.items().length }}</dd>
+                </div>
                 <div
                     class="flex items-center justify-between rounded-xl bg-white px-4 py-3.5 ring-1 ring-inset ring-slate-200">
                     <dt class="text-xs font-bold uppercase tracking-[0.15em] text-slate-900">Total</dt>
-                    <dd class="font-mono text-2xl font-bold tabular-nums text-slate-900">{{
-                        precio(cotizacion.totalContado()) }}</dd>
+                    <dd class="font-mono text-2xl font-bold tabular-nums text-slate-900">{{ precio(cotizacion.total())
+                        }}</dd>
                 </div>
+                <p class="text-[11px] leading-relaxed text-slate-400">
+                    Precios sugeridos. El pedido se registra con los precios vigentes al confirmarlo.
+                </p>
             </dl>
         </div>
     </article>
 
+    <!-- Avisos -->
+    @if (!auth.puedeComprar()) {
+    <p role="alert" class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        Tu cuenta no está habilitada para realizar pedidos. Comunicate con tu vendedor.
+    </p>
+    }
+    @if (errorPedido(); as error) {
+    <p role="alert" class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <strong class="font-bold">No se pudo registrar el pedido:</strong> {{ error }}
+    </p>
+    }
+
     <!-- Acciones -->
-    <div class="mt-6 flex flex-wrap justify-end gap-3">
-        <button type="button" (click)="confirmar()"
-            class="cursor-pointer rounded-xl bg-emerald-700 px-8 py-3.5 text-sm font-bold uppercase tracking-[0.15em] text-white shadow-sm transition hover:bg-emerald-800">
-            Confirmar cotización
+    <div class="mt-6 flex justify-end">
+        <button type="button" (click)="confirmar()" [disabled]="!puedeConfirmar()"
+            class="cursor-pointer rounded-xl bg-emerald-700 px-8 py-3.5 text-sm font-bold uppercase tracking-[0.15em] text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">
+            {{ enviando() ? 'Enviando…' : 'Confirmar pedido' }}
         </button>
     </div>
     } @else {

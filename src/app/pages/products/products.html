@@ -1,6 +1,14 @@
 <section class="min-h-screen bg-white font-sans text-slate-900">
-    <main class="mx-auto max-w-6xl px-4 pb-28 pt-12">
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900">Catálogo de neumáticos</h1>
+    <main class="mx-auto max-w-7xl px-4 pb-28 pt-12">
+        <div class="flex flex-wrap items-center gap-3">
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900">Catálogo de neumáticos</h1>
+            @if (etiquetaGrupos()) {
+            <span
+                class="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-600 ring-1 ring-inset ring-slate-200">
+                Tu lista: Grupo {{ etiquetaGrupos() }}
+            </span>
+            }
+        </div>
 
         <!-- Aviso -->
         <div
@@ -14,14 +22,13 @@
             </span>
             <p>
                 <strong>Aviso sobre el stock:</strong> los valores en rojo indican sin stock o saldo negativo.
-                Las cantidades se actualizan según la última sincronización de cada sucursal.
+                Los precios son sugeridos y el pedido se registra con los vigentes al confirmarlo.
             </p>
         </div>
 
         <!-- Buscador -->
         <div
             class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.06)]">
-            <!-- Línea de acento -->
             <div class="h-1 bg-red-600"></div>
 
             <div class="p-6">
@@ -37,7 +44,7 @@
                     </span>
                     <div>
                         <h2 class="text-xl font-semibold text-slate-900">Buscá un neumático</h2>
-                        <p class="text-sm text-slate-500">Por artículo, medida, diseño o proveedor</p>
+                        <p class="text-sm text-slate-500">Por artículo, descripción, medida, diseño o proveedor</p>
                     </div>
                 </div>
 
@@ -54,13 +61,35 @@
                     </svg>
                 </label>
 
-                <!-- Buscador por medida -->
                 <div class="mt-5 rounded-xl bg-blue-50/60 p-4 ring-1 ring-inset ring-blue-100">
                     <p class="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-blue-700">O buscá por medida</p>
-                    <app-buscador-medida [neumaticos]="neumaticosLista()" [(filtro)]="filtroMedida" />
+                    <app-buscador-medida [articulos]="porMarca()" [(filtro)]="filtroMedida" />
                 </div>
             </div>
         </div>
+
+        <!-- Marca -->
+        @if (marcas().length > 1) {
+        <div class="mt-6 flex items-center gap-3">
+            <span class="shrink-0 text-xs font-bold uppercase tracking-[0.2em] text-slate-400">Marca</span>
+            <div class="flex min-w-0 gap-1 overflow-x-auto rounded-full bg-slate-100 p-1 [scrollbar-width:thin]"
+                role="group" aria-label="Filtrar por marca">
+                <button type="button" (click)="elegirMarca('todas')" [attr.aria-pressed]="marcaFiltro() === 'todas'"
+                    class="shrink-0 cursor-pointer whitespace-nowrap rounded-full px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider transition"
+                    [class]="marcaFiltro() === 'todas' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'">
+                    Todas <span class="ml-1 font-mono font-normal text-slate-400">{{ catalogo.articulos().length
+                        }}</span>
+                </button>
+                @for (m of marcas(); track m.nombre) {
+                <button type="button" (click)="elegirMarca(m.nombre)" [attr.aria-pressed]="marcaFiltro() === m.nombre"
+                    class="shrink-0 cursor-pointer whitespace-nowrap rounded-full px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider transition"
+                    [class]="marcaFiltro() === m.nombre ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'">
+                    {{ m.nombre }} <span class="ml-1 font-mono font-normal text-slate-400">{{ m.cantidad }}</span>
+                </button>
+                }
+            </div>
+        </div>
+        }
 
         <!-- Título de sección -->
         <div class="mt-10 flex items-center justify-between px-2">
@@ -73,6 +102,25 @@
         <!-- Card principal -->
         <div
             class="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.06)]">
+            @if (catalogo.cargando()) {
+            <!-- Cargando -->
+            <div class="flex flex-col items-center gap-3 px-6 py-20 text-center">
+                <span class="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-red-600"
+                    aria-hidden="true"></span>
+                <p class="text-sm font-semibold text-slate-700">Cargando catálogo…</p>
+                <p class="text-xs text-slate-400">La primera vez puede demorar unos segundos.</p>
+            </div>
+            } @else if (catalogo.error(); as error) {
+            <!-- Error -->
+            <div class="flex flex-col items-center gap-3 px-6 py-16 text-center">
+                <p class="text-sm font-semibold text-red-700">No se pudo cargar el catálogo</p>
+                <p class="text-xs text-slate-500">{{ error }}</p>
+                <button type="button" (click)="catalogo.cargar(true)"
+                    class="mt-2 cursor-pointer rounded-xl bg-emerald-700 px-5 py-2.5 text-xs font-bold uppercase tracking-[0.15em] text-white transition hover:bg-emerald-800">
+                    Reintentar
+                </button>
+            </div>
+            } @else {
             <!-- Resumen -->
             <div class="grid gap-4 border-b border-slate-100 bg-slate-50/70 p-6 sm:grid-cols-2">
                 <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
@@ -91,17 +139,18 @@
                     sucursal</p>
 
                 <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-                    <table class="w-full min-w-[900px] text-sm lg:min-w-0">
+                    <table class="w-full min-w-[1000px] text-sm xl:min-w-0">
                         <thead>
                             <tr
                                 class="border-b border-slate-300 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                                 <th class="px-3 py-3.5 text-left">Neumático</th>
                                 <th class="px-3 py-3.5 text-left">Artículo</th>
-                                <th class="px-3 py-3.5 text-center">Proveedor</th>
-                                <th class="px-3 py-3.5 text-center">Medidas</th>
+                                <th class="px-3 py-3.5 text-left">Descripción</th>
+                                <th class="px-3 py-3.5 text-center">Grupo</th>
+                                <th class="px-3 py-3.5 text-center">Medida</th>
                                 <th class="px-3 py-3.5 text-center">Diseño</th>
                                 <th class="px-3 py-3.5 text-right">Precio</th>
-                                @for (s of sucursales; track s.nombre) {
+                                @for (s of sucursales; track s.campo) {
                                 <th class="px-1.5 py-3.5 text-center text-orange-600">{{ s.nombre }}</th>
                                 }
                                 <th class="px-3 py-3.5 text-center">Cotizar</th>
@@ -109,69 +158,108 @@
                         </thead>
 
                         <tbody class="divide-y divide-slate-100">
-                            @for (n of filtrados(); track n.articulo) {
-                            <tr tabindex="0" (click)="abrirDetalle(n)" (keydown.enter)="abrirDetalle(n)"
-                                [attr.aria-label]="'Ver detalle de ' + n.medida + ' ' + n.diseno"
+                            @for (a of visibles(); track a.articulo) {
+                            <tr tabindex="0" (click)="abrirDetalle(a)" (keydown.enter)="abrirDetalle(a)"
+                                [attr.aria-label]="'Ver detalle de ' + (a.descripcion ?? a.articulo)"
                                 class="cursor-pointer transition-colors hover:bg-blue-50/40 focus:bg-blue-50/40 focus:outline-none">
                                 <td class="px-3 py-3">
-                                    <div class="h-14 w-14 rounded-xl border border-slate-200 bg-white p-1">
-                                        <img [src]="imagen(n)" [alt]="n.medida + ' ' + n.diseno" loading="lazy"
+                                    <div
+                                        class="flex h-14 w-14 items-center justify-center rounded-xl border border-slate-200 bg-white p-1">
+                                        @if (imagen(a); as src) {
+                                        <img [src]="src" [alt]="a.descripcion ?? ''" loading="lazy"
                                             class="h-full w-full object-contain" />
+                                        } @else {
+                                        <svg viewBox="0 0 48 48" class="h-9 w-9" aria-hidden="true">
+                                            <circle cx="24" cy="24" r="21" fill="#1e293b" />
+                                            <circle cx="24" cy="24" r="13" fill="none" stroke="#475569" stroke-width="3"
+                                                stroke-dasharray="4 3" />
+                                            <circle cx="24" cy="24" r="8" fill="#e2e8f0" />
+                                            <circle cx="24" cy="24" r="2.5" fill="#1e293b" />
+                                        </svg>
+                                        }
                                     </div>
                                 </td>
 
-                                <td class="px-3 py-3 font-semibold text-slate-900">{{ n.articulo }}</td>
+                                <td class="px-3 py-3 font-mono font-semibold text-slate-900">{{ a.articulo }}</td>
 
-                                <td class="px-3 py-3 text-center">
+                                <td class="px-3 py-3">
+                                    <p class="font-semibold text-slate-900">{{ a.descripcion ?? '—' }}</p>
+                                    @if (a.proveedor) {
                                     <span
-                                        class="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">{{
-                                        n.proveedor }}</span>
+                                        class="mt-1 inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">{{
+                                        a.proveedor }}</span>
+                                    }
                                 </td>
 
-                                <td class="px-3 py-3 text-center text-xs uppercase text-slate-700">{{ n.medida }}</td>
+                                <td class="px-3 py-3 text-center">
+                                    @let g = grupo(a);
+                                    <span
+                                        class="rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ring-1 ring-inset"
+                                        [class]="claseGrupo(g)">
+                                        {{ g ?? '—' }}
+                                    </span>
+                                </td>
+
+                                <td class="px-3 py-3 text-center text-xs uppercase text-slate-700">{{ medida(a) || '—'
+                                    }}</td>
                                 <td class="px-3 py-3 text-center text-xs font-semibold uppercase text-slate-900">{{
-                                    n.diseno }}</td>
+                                    a.medidas.diseno ?? '—' }}</td>
                                 <td
                                     class="px-3 py-3 text-right font-mono text-sm font-semibold tabular-nums text-slate-900">
-                                    {{ precio(n.precio) }}</td>
+                                    {{ precio(a.precio) }}</td>
 
-                                @for (s of sucursales; track s.nombre; let i = $index) {
+                                @for (s of sucursales; track s.campo) {
                                 <td class="px-1.5 py-3 text-center">
                                     <span
                                         class="inline-block min-w-12 rounded-full px-3 py-1.5 text-sm font-bold tabular-nums"
-                                        [class]="claseStock(n.stock[i], s.semaforo)">
-                                        {{ n.stock[i] }}
+                                        [class]="claseStock(a[s.campo])">
+                                        {{ a[s.campo] }}
                                     </span>
                                 </td>
                                 }
 
                                 <td class="px-3 py-3 text-center">
-                                    <button type="button" (click)="toggleCotizar(n.articulo); $event.stopPropagation()"
+                                    <button type="button" (click)="toggleCotizar(a); $event.stopPropagation()"
                                         (keydown.enter)="$event.stopPropagation()"
-                                        [attr.aria-pressed]="estaCotizado(n.articulo)"
-                                        [attr.aria-label]="(estaCotizado(n.articulo) ? 'Quitar de la cotización: ' : 'Agregar a la cotización: ') + n.articulo"
+                                        [attr.aria-pressed]="estaCotizado(a.articulo)"
+                                        [attr.aria-label]="(estaCotizado(a.articulo) ? 'Quitar de la cotización: ' : 'Agregar a la cotización: ') + a.articulo"
                                         class="h-9 w-9 cursor-pointer rounded-xl border text-lg font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                                         [class]="
-                        estaCotizado(n.articulo)
-                          ? 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700'
-                          : 'border-slate-200 bg-white text-blue-600 hover:border-blue-300 hover:bg-blue-50'
-                      ">
-                                        {{ estaCotizado(n.articulo) ? '✓' : '+' }}
+                          estaCotizado(a.articulo)
+                            ? 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700'
+                            : 'border-slate-200 bg-white text-blue-600 hover:border-blue-300 hover:bg-blue-50'
+                        ">
+                                        {{ estaCotizado(a.articulo) ? '✓' : '+' }}
                                     </button>
                                 </td>
                             </tr>
                             } @empty {
                             <tr>
-                                <td [attr.colspan]="sucursales.length + 7"
+                                <td [attr.colspan]="sucursales.length + 8"
                                     class="px-6 py-16 text-center text-sm text-slate-500">
+                                    @if (busqueda()) {
                                     No hay neumáticos que coincidan con "{{ busqueda() }}". Probá con otra medida o
                                     artículo.
+                                    } @else {
+                                    No hay artículos disponibles para tu cuenta.
+                                    }
                                 </td>
                             </tr>
                             }
                         </tbody>
                     </table>
                 </div>
+
+                @if (filtrados().length > visibles().length) {
+                <div class="mt-4 flex flex-col items-center gap-2">
+                    <button type="button" (click)="verMas()"
+                        class="cursor-pointer rounded-full border border-slate-200 bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-[0.15em] text-slate-700 shadow-sm transition hover:bg-slate-50">
+                        Ver más
+                    </button>
+                    <p class="text-[11px] text-slate-400">Mostrando {{ visibles().length }} de {{ filtrados().length }}
+                    </p>
+                </div>
+                }
             </div>
 
             <!-- Leyenda -->
@@ -187,19 +275,28 @@
                     <i class="h-2 w-2 rounded-full bg-red-500"></i> Sin stock o negativo
                 </span>
             </footer>
+            }
         </div>
     </main>
 
     <!-- Popup de detalle -->
-    @if (seleccionado(); as n) {
-    <app-product-detail [neumatico]="n" (cerrar)="cerrarDetalle()" />
+    @if (seleccionado(); as a) {
+    <app-product-detail [articulo]="a" (cerrar)="cerrarDetalle()" />
+    }
+
+    <!-- Aviso de límite -->
+    @if (aviso(); as mensaje) {
+    <div role="alert"
+        class="fixed inset-x-0 top-24 z-50 mx-auto w-fit max-w-md rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-lg">
+        {{ mensaje }}
+    </div>
     }
 
     <!-- Botón flotante: solo aparece si hay algo cotizado -->
     @if (cotizacion().size) {
     <a routerLink="/cotizacion"
         class="fixed bottom-6 right-0 flex items-center gap-3 rounded-l-full bg-red-600 py-3.5 pl-6 pr-6 text-sm font-extrabold uppercase tracking-wide text-white shadow-lg shadow-red-600/30 transition hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300">
-        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-white text-xs text-red-600">{{
+        <span class="flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-xs text-red-600">{{
             cotizacion().size }}</span>
         Ver cotización
     </a>

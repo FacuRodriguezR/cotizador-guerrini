@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from './guards/auth-guard';
+import { adminGuard, authGuard, guestGuard } from './guards/auth-guard';
 
 
 export const routes: Routes = [
@@ -27,6 +27,7 @@ export const routes: Routes = [
     },
     {
         path: 'crear-usuario',
+        canActivate: [adminGuard],
         loadComponent: () => import('./pages/crear-usuario/crear-usuario').then((m) => m.CrearUsuario),
     },
     { path: '**', redirectTo: 'login' },

@@ -1,7 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { Neumatico, SUCURSALES, parsearMedida, cargaKg, velocidadKmh, stockDisponible, imagenNeumatico } from '../../interface/catalogo';
-import { CotizacionService, DESCUENTO_CONTADO, precioContado } from '../../services/cotizacion';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { catchError, map, of, startWith, switchMap } from 'rxjs';
+import { Article, ArticleDetail, SUCURSALES_STOCK, grupoDeArticulo, stockTotal } from '../../interface/articulos';
+import { mensajeError } from '../../services/api-utils';
+import { ArticlesService } from '../../services/articles';
+import { imagenArticulo, medidaDe, medidaTexto } from '../../services/catalogo';
+import { CotizacionService } from '../../services/cotizacion';
 
+interface EstadoDetalle {
+  cargando: boolean;
+  detalle: ArticleDetail | null;
+  error: string | null;
+}
 
 @Component({
   selector: 'app-product-detail',
@@ -12,22 +22,40 @@ import { CotizacionService, DESCUENTO_CONTADO, precioContado } from '../../servi
   },
 })
 export class ProductDetail {
+  private readonly api = inject(ArticlesService);
   private readonly cotizacionService = inject(CotizacionService);
 
-  readonly neumatico = input.required<Neumatico>();
+  /** Artículo del listado (se muestra al instante mientras llega el detalle) */
+  readonly articulo = input.required<Article>();
   readonly cerrar = output<void>();
 
-  readonly sucursales = SUCURSALES;
-  readonly descuento = Math.round(DESCUENTO_CONTADO * 100);
+  readonly sucursales = SUCURSALES_STOCK;
 
-  readonly imagen = computed(() => imagenNeumatico(this.neumatico()));
-  readonly medida = computed(() => parsearMedida(this.neumatico().medida));
-  readonly carga = computed(() => cargaKg(this.neumatico().indiceCarga));
-  readonly velocidad = computed(() => velocidadKmh(this.neumatico().indiceVelocidad));
-  readonly contado = computed(() => precioContado(this.neumatico().precio));
-  readonly cotizado = computed(() => this.cotizacionService.esta(this.neumatico().articulo));
+  /** GET /api/articles/:articulo — agrega los datos comerciales */
+  readonly estado = toSignal(
+    toObservable(this.articulo).pipe(
+      switchMap((a) =>
+        this.api.get(a.articulo).pipe(
+          map((detalle): EstadoDetalle => ({ cargando: false, detalle, error: null })),
+          catchError((err) => of<EstadoDetalle>({ cargando: false, detalle: null, error: mensajeError(err) })),
+          startWith<EstadoDetalle>({ cargando: true, detalle: null, error: null }),
+        ),
+      ),
+    ),
+    { initialValue: { cargando: true, detalle: null, error: null } as EstadoDetalle },
+  );
 
-  readonly stockTotal = computed(() => stockDisponible(this.neumatico()));
+  /** El detalle si ya llegó; si no, el artículo del listado */
+  readonly a = computed<Article>(() => this.estado().detalle ?? this.articulo());
+  readonly comercial = computed(() => this.estado().detalle?.comercial ?? null);
+
+  readonly imagen = computed(() => imagenArticulo(this.a()));
+  readonly grupo = computed(() => grupoDeArticulo(this.a()));
+  readonly medida = computed(() => medidaDe(this.a()));
+  readonly medidaTexto = computed(() => medidaTexto(this.a()));
+  readonly stockTotal = computed(() => stockTotal(this.a()));
+  readonly cotizado = computed(() => this.cotizacionService.esta(this.a().articulo));
+
   readonly estadoStock = computed(() => {
     const total = this.stockTotal();
     if (total <= 0) return { label: 'Sin stock', clase: 'bg-red-100 text-red-700 ring-red-200' };
@@ -35,26 +63,26 @@ export class ProductDetail {
     return { label: 'Disponible', clase: 'bg-emerald-100 text-emerald-800 ring-emerald-200' };
   });
 
-  /** Filas de la ficha técnica: solo se muestran las que tienen dato */
+  /** Filas de la ficha: solo las que tienen dato */
   readonly ficha = computed(() => {
-    const n = this.neumatico();
-    const filas: { label: string; valor: string }[] = [
-      { label: 'Medida', valor: n.medida },
-      { label: 'Diseño', valor: n.diseno },
-      { label: 'Tipo de vehículo', valor: n.tipo ?? '' },
-      { label: 'Temporada', valor: n.temporada ?? '' },
-      {
-        label: 'Índice de carga',
-        valor: n.indiceCarga ? `${n.indiceCarga}${this.carga() ? ` · ${this.carga()} kg` : ''}` : '',
-      },
-      {
-        label: 'Índice de velocidad',
-        valor: n.indiceVelocidad ? `${n.indiceVelocidad}${this.velocidad() ? ` · ${this.velocidad()} km/h` : ''}` : '',
-      },
-      { label: 'Run Flat', valor: n.runFlat === undefined ? '' : n.runFlat ? 'Sí' : 'No' },
-      { label: 'Origen', valor: n.origen ?? '' },
+    const a = this.a();
+    const c = this.comercial();
+    const filas: { label: string; valor: string | number | null | undefined }[] = [
+      { label: 'Medida', valor: this.medidaTexto() },
+      { label: 'Diseño', valor: a.medidas.diseno },
+      { label: 'Tipo', valor: a.medidas.tipo },
+      { label: 'Uso', valor: a.medidas.uso },
+      { label: 'Telas', valor: a.telas },
+      { label: 'Válvula', valor: a.valvula },
+      { label: 'Mínimo de compra', valor: c?.minimoCompra },
+      { label: 'Unidades por caja', valor: c?.unidadesxCaja },
+      { label: 'Peso', valor: c?.peso != null ? `${c.peso} kg` : null },
+      { label: 'Volumen', valor: c?.volumen != null ? `${c.volumen} m³` : null },
+      { label: 'Origen', valor: c?.origen },
+      { label: 'EAN', valor: c?.ean },
+      { label: 'Certificado', valor: c?.certificado },
     ];
-    return filas.filter((f) => f.valor);
+    return filas.filter((f) => f.valor !== null && f.valor !== undefined && f.valor !== '');
   });
 
   private readonly formatoPrecio = new Intl.NumberFormat('es-AR', {
@@ -67,14 +95,13 @@ export class ProductDetail {
     return this.formatoPrecio.format(valor);
   }
 
-  claseStock(valor: number, semaforo: boolean): string {
-    if (!semaforo) return valor < 0 ? 'bg-slate-100 text-red-700' : 'bg-slate-100 text-slate-700';
+  claseStock(valor: number): string {
     if (valor <= 0) return 'bg-red-100 text-red-700';
     if (valor <= 10) return 'bg-amber-100 text-amber-800';
     return 'bg-emerald-100 text-emerald-800';
   }
 
   toggleCotizar(): void {
-    this.cotizacionService.toggle(this.neumatico().articulo);
+    this.cotizacionService.toggle(this.a());
   }
 }

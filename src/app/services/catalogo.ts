@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { finalize, from, mergeMap, reduce, switchMap } from 'rxjs';
-import { Article } from '../interface/api';
+import { Article } from '../interface/articulos';
 import { ArticlesService } from './articles';
 import { AuthService } from './auth';
 import { mensajeError } from './api-utils';

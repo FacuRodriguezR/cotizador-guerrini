@@ -1,10 +1,14 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Neumatico, SUCURSALES, imagenNeumatico, stockDisponible } from '../../interface/catalogo';
-import { CotizacionService, DESCUENTO_CONTADO, precioContado } from '../../services/cotizacion';
+import { finalize } from 'rxjs';
+import { Article, SUCURSALES_STOCK, stockTotal } from '../../interface/articulos';
+import { OrderResponse } from '../../interface/pedidos';
+import { mensajeError } from '../../services/api-utils';
+import { AuthService } from '../../services/auth';
+import { CatalogoService, imagenArticulo, medidaTexto } from '../../services/catalogo';
+import { CotizacionService, MAX_CANTIDAD } from '../../services/cotizacion';
 
-/** Alícuota de IVA. Se asume que los precios de lista YA incluyen IVA. */
-const IVA = 0.21;
+const MAX_COMENTARIO = 2000;
 
 @Component({
   selector: 'app-cotizacion',
@@ -14,15 +18,26 @@ const IVA = 0.21;
 })
 export class Cotizacion {
   protected readonly cotizacion = inject(CotizacionService);
-  protected readonly descuento = Math.round(DESCUENTO_CONTADO * 100);
-  protected readonly ivaPct = Math.round(IVA * 100);
-  protected readonly precioContado = precioContado;
-  protected readonly imagen = imagenNeumatico;
+  protected readonly auth = inject(AuthService);
+  protected readonly imagen = imagenArticulo;
+  protected readonly medida = medidaTexto;
+  protected readonly maxComentario = MAX_COMENTARIO;
 
-  // ---- Totales ----
-  readonly bonificacion = computed(() => this.cotizacion.totalRegular() - this.cotizacion.totalContado());
-  readonly netoGravado = computed(() => Math.round(this.cotizacion.totalContado() / (1 + IVA)));
-  readonly montoIva = computed(() => this.cotizacion.totalContado() - this.netoGravado());
+  // ---- Confirmación (POST /api/orders) ----
+  readonly comentario = signal('');
+  readonly enviando = signal(false);
+  readonly errorPedido = signal<string | null>(null);
+  readonly pedidoCreado = signal<OrderResponse | null>(null);
+
+  readonly puedeConfirmar = computed(
+    () => this.cotizacion.items().length > 0 && this.auth.puedeComprar() && !this.enviando(),
+  );
+
+  constructor() {
+    // Refresca precios y stock de lo cotizado
+    inject(CatalogoService).cargar();
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.timerAlerta));
+  }
 
   private readonly formatoPrecio = new Intl.NumberFormat('es-AR', {
     style: 'currency',
@@ -34,49 +49,60 @@ export class Cotizacion {
     return this.formatoPrecio.format(valor);
   }
 
-  estadoStock(n: Neumatico): { label: string; clase: string } {
-    const total = stockDisponible(n);
-    if (total <= 0) return { label: 'Sin stock', clase: 'bg-red-100 text-red-700 ring-red-200' };
-    if (total <= 10) return { label: 'Bajo', clase: 'bg-amber-100 text-amber-800 ring-amber-200' };
-    return { label: 'Disponible', clase: 'bg-emerald-100 text-emerald-800 ring-emerald-200' };
+  stockDe(a: Article): number {
+    return stockTotal(a);
+  }
+
+  estadoStock(a: Article): string {
+    const total = stockTotal(a);
+    if (total <= 0) return 'bg-red-100 text-red-700 ring-red-200';
+    if (total <= 10) return 'bg-amber-100 text-amber-800 ring-amber-200';
+    return 'bg-emerald-100 text-emerald-800 ring-emerald-200';
+  }
+
+  /** Sucursales con unidades, para el desglose debajo del total */
+  sucursalesConStock(a: Article): { nombre: string; cantidad: number }[] {
+    return SUCURSALES_STOCK.flatMap((s) => (a[s.campo] > 0 ? [{ nombre: s.nombre, cantidad: a[s.campo] }] : []));
+  }
+
+  onComentario(event: Event): void {
+    this.comentario.set((event.target as HTMLTextAreaElement).value.slice(0, MAX_COMENTARIO));
   }
 
   confirmar(): void {
-    // TODO: enviar al backend cuando esté el endpoint
-    console.log('Cotización', this.cotizacion.items());
+    if (!this.puedeConfirmar()) return;
+
+    this.enviando.set(true);
+    this.errorPedido.set(null);
+
+    this.cotizacion
+      .confirmar(this.comentario())
+      .pipe(finalize(() => this.enviando.set(false)))
+      .subscribe({
+        next: (pedido) => {
+          this.pedidoCreado.set(pedido);
+          this.comentario.set('');
+        },
+        // 403 "El cliente no puede comprar", 404 "Artículo X no encontrado", etc.
+        error: (err) => this.errorPedido.set(mensajeError(err)),
+      });
   }
 
   // ---- Cantidad con control de stock ----
 
-  /** Mensaje del aviso de stock (null = oculto) */
   readonly alerta = signal<string | null>(null);
   private timerAlerta?: ReturnType<typeof setTimeout>;
 
-  constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.timerAlerta));
+  sumar(a: Article, delta: number): void {
+    const actual = this.cotizacion.cantidades().get(a.articulo) ?? 0;
+    this.validarYSetear(a, actual + delta);
   }
 
-  stockDe(n: Neumatico): number {
-    return stockDisponible(n);
-  }
-
-  /** Sucursales que suman al stock vendible y tienen unidades */
-  sucursalesConStock(n: Neumatico): { nombre: string; cantidad: number }[] {
-    return SUCURSALES.flatMap((s, i) =>
-      s.semaforo && (n.stock[i] ?? 0) > 0 ? [{ nombre: s.nombre, cantidad: n.stock[i] }] : [],
-    );
-  }
-
-  sumar(n: Neumatico, delta: number): void {
-    const actual = this.cotizacion.cantidades().get(n.articulo) ?? 0;
-    this.validarYSetear(n, actual + delta);
-  }
-
-  onCantidad(n: Neumatico, event: Event): void {
+  onCantidad(a: Article, event: Event): void {
     const input = event.target as HTMLInputElement;
     const valor = Number(input.value);
-    const final = this.validarYSetear(n, Number.isFinite(valor) ? valor : 1);
-    input.value = String(final);
+    const final = this.validarYSetear(a, Number.isFinite(valor) ? valor : 1);
+    input.value = String(final); // refleja el valor corregido aunque el signal no cambie
   }
 
   cerrarAlerta(): void {
@@ -84,20 +110,22 @@ export class Cotizacion {
     this.alerta.set(null);
   }
 
-  private validarYSetear(n: Neumatico, pedida: number): number {
-    const max = stockDisponible(n);
+  /** Si supera el stock (o el máximo de la API), avisa y ajusta. */
+  private validarYSetear(a: Article, pedida: number): number {
+    const max = Math.min(stockTotal(a), MAX_CANTIDAD);
+    const nombre = a.descripcion ?? `artículo ${a.articulo}`;
     let cantidad = Math.max(1, Math.floor(pedida));
 
     if (cantidad > max) {
       this.mostrarAlerta(
         max <= 0
-          ? `No hay stock disponible de ${n.medida} ${n.diseno}.`
-          : `Solo hay ${max} ${max === 1 ? 'unidad disponible' : 'unidades disponibles'} de ${n.medida} ${n.diseno}.`,
+          ? `No hay stock disponible de ${nombre}.`
+          : `Solo hay ${max} ${max === 1 ? 'unidad disponible' : 'unidades disponibles'} de ${nombre}.`,
       );
       cantidad = Math.max(1, max);
     }
 
-    this.cotizacion.setCantidad(n.articulo, cantidad);
+    this.cotizacion.setCantidad(a.articulo, cantidad);
     return cantidad;
   }
 

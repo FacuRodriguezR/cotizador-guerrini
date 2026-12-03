@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Article, ArticleDetail, ArticlesQuery, Paginated } from '../interface/api';
+import { Article, ArticleDetail, ArticlesQuery } from '../interface/articulos';
+import { Paginated } from '../interface/paginado';
 import { api, toParams } from './api-utils';
 
 @Injectable({ providedIn: 'root' })
