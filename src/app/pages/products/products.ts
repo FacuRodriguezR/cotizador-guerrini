@@ -14,6 +14,26 @@ import { CotizacionService, MAX_ITEMS_PEDIDO } from '../../services/cotizacion';
 import { BuscadorMedida } from '../../shared/buscador-medida/buscador-medida';
 import { ProductDetail } from '../product-detail/product-detail';
 
+const LOGOS_MARCA: Record<string, string> = {
+  DIAMONDBACK: 'diamondback.png',
+  DOUBLESTAR: 'doublestar-2.png',
+  KUMHO: 'G_kumho_2024.png',
+  KPATOS: 'kpatos.png',
+  MARSHAL: 'Logo_Marshal.png',
+  FIREMAX: 'Marcas_Firemax.png',
+  TRIANGLE: 'Marcas_Triangle.png',
+  RECONSTRU: 'reconstruccion.png',
+  SPEEDWAY: 'speedways.png',
+  ZETUM: 'Zetum.png',
+};
+
+/** Ruta del logo de una marca, o null si no tenemos logo */
+function logoDeMarca(marca: string): string | null {
+  const sinEspacios = marca.replace(/[\s-]/g, '');
+  const clave = Object.keys(LOGOS_MARCA).find((k) => sinEspacios.includes(k));
+  return clave ? `assets/images/brand-guerrini/${LOGOS_MARCA[clave]}` : null;
+}
+
 /** Minúsculas y sin tildes, para comparar sin importar cómo se escribió */
 function normalizar(texto: string): string {
   return texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -42,6 +62,8 @@ export class Products {
   readonly medida = medidaTexto;
 
   readonly busqueda = signal('');
+
+
 
   // ---- Grupos de proveedor (A / B): etiqueta del título y columna Grupo ----
 
@@ -80,7 +102,7 @@ export class Products {
       conteo.set(marca, (conteo.get(marca) ?? 0) + 1);
     }
     return [...conteo]
-      .map(([nombre, cantidad]) => ({ nombre, cantidad }))
+      .map(([nombre, cantidad]) => ({ nombre, cantidad, logo: logoDeMarca(nombre) }))
       .sort((x, y) => y.cantidad - x.cantidad || x.nombre.localeCompare(y.nombre, 'es'));
   });
 
@@ -90,6 +112,12 @@ export class Products {
     const articulos = this.catalogo.articulos();
     return m === 'todas' ? articulos : articulos.filter((a) => marcaDe(a) === m);
   });
+
+  readonly logosRotos = signal<ReadonlySet<string>>(new Set());
+
+  logoRoto(logo: string): void {
+    this.logosRotos.update((s) => new Set(s).add(logo));
+  }
 
   elegirMarca(marca: string): void {
     this.marcaFiltro.set(marca);

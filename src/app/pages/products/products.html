@@ -82,9 +82,16 @@
                 </button>
                 @for (m of marcas(); track m.nombre) {
                 <button type="button" (click)="elegirMarca(m.nombre)" [attr.aria-pressed]="marcaFiltro() === m.nombre"
-                    class="shrink-0 cursor-pointer whitespace-nowrap rounded-full px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider transition"
+                    [title]="m.nombre"
+                    class="flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider transition"
                     [class]="marcaFiltro() === m.nombre ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'">
-                    {{ m.nombre }} <span class="ml-1 font-mono font-normal text-slate-400">{{ m.cantidad }}</span>
+                    @if (m.logo && !logosRotos().has(m.logo)) {
+                    <img [src]="m.logo" alt="" loading="lazy" (error)="logoRoto(m.logo)"
+                        class="h-5 w-auto max-w-16 object-contain transition"
+                        [class]="marcaFiltro() === m.nombre ? '' : 'opacity-70 grayscale'" />
+                    }
+                    <span>{{ m.nombre }}</span>
+                    <span class="font-mono font-normal text-slate-400">{{ m.cantidad }}</span>
                 </button>
                 }
             </div>

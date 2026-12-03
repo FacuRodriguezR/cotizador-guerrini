@@ -30,5 +30,16 @@ export const routes: Routes = [
         canActivate: [adminGuard],
         loadComponent: () => import('./pages/crear-usuario/crear-usuario').then((m) => m.CrearUsuario),
     },
+    {
+        path: 'pedidos',
+        canActivate: [authGuard],
+        loadComponent: () => import('./pages/pedidos/pedidos').then((m) => m.Pedidos),
+    },
+    {
+        path: 'admin/clientes',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./pages/admin-clientes/admin-clientes').then((m) => m.AdminClientes),
+    },
+
     { path: '**', redirectTo: 'login' },
 ];

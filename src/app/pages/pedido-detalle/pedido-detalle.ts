@@ -1,8 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, numberAttribute } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
-import { OrderDetail } from '../../interface/api';
+import { OrderDetail } from '../../interface/pedidos';
 import { mensajeError } from '../../services/api-utils';
 import { OrdersService } from '../../services/orders';
 
@@ -12,19 +11,21 @@ interface EstadoPedido {
   error: string | null;
 }
 
+/** Popup con el detalle de un pedido (GET /api/orders/:nroPedido) */
 @Component({
   selector: 'app-pedido-detalle',
-  imports: [RouterLink],
   templateUrl: './pedido-detalle.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(document:keydown.escape)': 'cerrar.emit()',
+  },
 })
 export class PedidoDetalle {
   private readonly orders = inject(OrdersService);
 
-  /** Viene de la ruta /pedidos/:nroPedido (withComponentInputBinding) */
-  readonly nroPedido = input.required({ transform: numberAttribute });
+  readonly nroPedido = input.required<number>();
+  readonly cerrar = output<void>();
 
-  /** GET /api/orders/:nroPedido */
   readonly estado = toSignal(
     toObservable(this.nroPedido).pipe(
       switchMap((nro) =>
@@ -39,6 +40,7 @@ export class PedidoDetalle {
   );
 
   readonly pedido = computed(() => this.estado().pedido);
+  readonly unidades = computed(() => this.pedido()?.items.reduce((t, i) => t + i.cantidad, 0) ?? 0);
 
   private readonly formatoPrecio = new Intl.NumberFormat('es-AR', {
     style: 'currency',

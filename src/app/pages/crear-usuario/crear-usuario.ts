@@ -8,12 +8,12 @@ import {
   ValidatorFn,
   Validators,
 } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { catchError, debounceTime, finalize, map, of, startWith, switchMap } from 'rxjs';
-import { AdminClientsQuery, ClientWebSummary, CreateClientWebResponse } from '../../interface/admin';
-
+import { CreateClientWebResponse } from '../../interface/admin';
+import { AdminClientSummary, AdminClientesQuery } from '../../interface/admin-clientes';
 import { AdminClientsService } from '../../services/admin-clients';
 import { mensajeError } from '../../services/api-utils';
-import { Paginated } from '../../interface/paginado';
 
 /** usuario: 3 a 50 caracteres luego de trim() y sin espacios (mismas reglas que el backend) */
 const usuarioValido: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
@@ -32,19 +32,17 @@ const clavesIguales: ValidatorFn = (grupo: AbstractControl): ValidationErrors | 
   return password && confirmacion && password !== confirmacion ? { distintas: true } : null;
 };
 
-type TipoBusqueda = 'usuario' | 'cuenta';
+const ES_NUMERO = /^[1-9]\d*$/;
+const MAX_SUGERENCIAS = 8;
 
-interface EstadoListado {
+interface EstadoSugerencias {
   cargando: boolean;
-  resultado: Paginated<ClientWebSummary> | null;
-  error: string | null;
+  clientes: AdminClientSummary[];
 }
-
-const POR_PAGINA = 20;
 
 @Component({
   selector: 'app-crear-usuario',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './crear-usuario.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -53,87 +51,116 @@ export class CrearUsuario {
   private readonly admin = inject(AdminClientsService);
 
   // =====================================================
-  // Listado: GET /api/admin/clients
+  // Formulario: POST /api/admin/clients
   // =====================================================
-
-  readonly tipoBusqueda = signal<TipoBusqueda>('usuario');
-  readonly busqueda = signal('');
-  readonly page = signal(1);
-  /** Se incrementa para volver a pedir el listado (por ejemplo, después de crear un usuario) */
-  private readonly recargar = signal(0);
-
-  /** Buscando por cuenta, solo se aceptan enteros > 0 */
-  readonly cuentaInvalida = computed(
-    () => this.tipoBusqueda() === 'cuenta' && !!this.busqueda().trim() && !/^[1-9]\d*$/.test(this.busqueda().trim()),
-  );
-
-  private readonly query = computed<AdminClientsQuery & { _r: number }>(() => {
-    const texto = this.busqueda().trim();
-    const porCuenta = this.tipoBusqueda() === 'cuenta';
-    return {
-      page: this.page(),
-      limit: POR_PAGINA,
-      rol: 'all',
-      web: true,
-      search: !porCuenta && texto ? texto.slice(0, 50) : undefined,
-      nroCuenta: porCuenta && /^[1-9]\d*$/.test(texto) ? Number(texto) : undefined,
-      _r: this.recargar(),
-    };
-  });
-
-  readonly estado = toSignal(
-    toObservable(this.query).pipe(
-      debounceTime(300),
-      switchMap(({ _r, ...q }) =>
-        this.cuentaInvalida()
-          ? of<EstadoListado>({ cargando: false, resultado: null, error: null })
-          : this.admin.list(q).pipe(
-            map((resultado): EstadoListado => ({ cargando: false, resultado, error: null })),
-            catchError((err) => of<EstadoListado>({ cargando: false, resultado: null, error: mensajeError(err) })),
-            startWith<EstadoListado>({ cargando: true, resultado: null, error: null }),
-          ),
-      ),
-    ),
-    { initialValue: { cargando: true, resultado: null, error: null } as EstadoListado },
-  );
-
-  readonly usuarios = computed(() => this.estado().resultado?.data ?? []);
-  readonly meta = computed(() => this.estado().resultado?.meta ?? null);
-
-  cambiarTipo(tipo: TipoBusqueda): void {
-    this.tipoBusqueda.set(tipo);
-    this.busqueda.set('');
-    this.page.set(1);
-  }
-
-  onBusqueda(event: Event): void {
-    this.busqueda.set((event.target as HTMLInputElement).value);
-    this.page.set(1);
-  }
-
-  irA(page: number): void {
-    const total = this.meta()?.totalPages ?? 1;
-    this.page.set(Math.min(Math.max(1, page), total));
-  }
-
-  // =====================================================
-  // Alta: POST /api/admin/clients
-  // =====================================================
-
-  readonly enviando = signal(false);
-  readonly error = signal<string | null>(null);
-  readonly creado = signal<CreateClientWebResponse | null>(null);
-  readonly verPassword = signal(false);
 
   readonly form = this.fb.nonNullable.group(
     {
-      nroCuenta: ['', [Validators.required, Validators.pattern(/^[1-9]\d*$/)]],
+      nroCuenta: ['', [Validators.required, Validators.pattern(ES_NUMERO)]],
       usuario: ['', [Validators.required, usuarioValido]],
       password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(72)]],
       confirmacion: ['', [Validators.required]],
     },
     { validators: clavesIguales },
   );
+
+  readonly enviando = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly creado = signal<CreateClientWebResponse | null>(null);
+  readonly verPassword = signal(false);
+
+  // =====================================================
+  // Buscador de cuenta: GET /api/admin/clients (en el servidor)
+  // =====================================================
+
+  /** Lo que se escribe en el campo de cuenta */
+  readonly textoCuenta = signal('');
+  readonly sugerenciasAbiertas = signal(false);
+  readonly indiceActivo = signal(-1);
+  /** Cliente elegido de la lista (con sus cuentas de cotizador) */
+  readonly clienteElegido = signal<AdminClientSummary | null>(null);
+
+  /** Qué buscar: número → nroCuenta exacto; texto → nombre o CUIT. null = no buscar */
+  private readonly consulta = computed<AdminClientesQuery | null>(() => {
+    const texto = this.textoCuenta().trim();
+    if (this.clienteElegido() || !texto) return null;
+    if (ES_NUMERO.test(texto)) return { nroCuenta: Number(texto), limit: MAX_SUGERENCIAS };
+    if (texto.length < 2) return null;
+    return { search: texto.slice(0, 50), limit: MAX_SUGERENCIAS };
+  });
+
+  readonly sugerencias = toSignal(
+    toObservable(this.consulta).pipe(
+      debounceTime(300),
+      switchMap((q) =>
+        !q
+          ? of<EstadoSugerencias>({ cargando: false, clientes: [] })
+          : this.admin.list(q).pipe(
+            map((res): EstadoSugerencias => ({ cargando: false, clientes: res.data })),
+            catchError(() => of<EstadoSugerencias>({ cargando: false, clientes: [] })),
+            startWith<EstadoSugerencias>({ cargando: true, clientes: [] }),
+          ),
+      ),
+    ),
+    { initialValue: { cargando: false, clientes: [] } as EstadoSugerencias },
+  );
+
+  readonly mostrarSugerencias = computed(
+    () => this.sugerenciasAbiertas() && !this.clienteElegido() && !!this.consulta(),
+  );
+
+  onTextoCuenta(event: Event): void {
+    const valor = (event.target as HTMLInputElement).value;
+    this.textoCuenta.set(valor);
+    this.clienteElegido.set(null);
+    this.sugerenciasAbiertas.set(true);
+    this.indiceActivo.set(-1);
+    // Si escribió un número, se usa directo aunque no lo elija de la lista
+    const numero = valor.trim();
+    this.form.controls.nroCuenta.setValue(ES_NUMERO.test(numero) ? numero : '');
+    this.form.controls.nroCuenta.markAsTouched();
+  }
+
+  elegirCliente(c: AdminClientSummary): void {
+    this.clienteElegido.set(c);
+    this.textoCuenta.set(`${c.nroCuenta} · ${c.nombre ?? 'Sin nombre'}`);
+    this.form.controls.nroCuenta.setValue(String(c.nroCuenta));
+    this.sugerenciasAbiertas.set(false);
+  }
+
+  limpiarCuenta(): void {
+    this.clienteElegido.set(null);
+    this.textoCuenta.set('');
+    this.form.controls.nroCuenta.setValue('');
+  }
+
+  /** Flechas para moverse, Enter para elegir, Escape para cerrar */
+  onTeclaCuenta(event: KeyboardEvent): void {
+    const lista = this.sugerencias().clientes;
+    if (!this.mostrarSugerencias() || !lista.length) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.indiceActivo.update((i) => (i + 1) % lista.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.indiceActivo.update((i) => (i <= 0 ? lista.length - 1 : i - 1));
+    } else if (event.key === 'Enter' && this.indiceActivo() >= 0) {
+      event.preventDefault(); // que no envíe el formulario
+      this.elegirCliente(lista[this.indiceActivo()]);
+    } else if (event.key === 'Escape') {
+      this.sugerenciasAbiertas.set(false);
+    }
+  }
+
+  cerrarSugerencias(): void {
+    // Espera un instante para que el click en una sugerencia llegue antes del blur
+    setTimeout(() => this.sugerenciasAbiertas.set(false), 150);
+  }
+
+  // =====================================================
+  // Envío
+  // =====================================================
 
   submit(): void {
     if (this.form.invalid) {
@@ -153,9 +180,9 @@ export class CrearUsuario {
         next: (res) => {
           this.creado.set(res);
           this.form.reset();
-          this.recargar.update((n) => n + 1); // el nuevo usuario aparece en el listado
+          this.limpiarCuenta();
         },
-        // 404 "Cliente no encontrado", 409 "La cuenta ya tiene un usuario web activo", 403 sin permisos…
+        // 404 "Cliente no encontrado", 403 sin permisos, 400 validaciones…
         error: (err) => this.error.set(mensajeError(err)),
       });
   }

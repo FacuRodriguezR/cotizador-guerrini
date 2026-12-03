@@ -1,36 +1,20 @@
-<header class="sticky top-0 z-40 px-4 pt-4">
+<header class="sticky top-0 z-30 px-4 pt-4">
     <div
-        class="mx-auto flex h-[70px] max-w-6xl items-center justify-between gap-4 rounded-full border border-slate-100 bg-white px-6 shadow-[0_4px_20px_rgb(15_23_42/0.06)]">
+        class="mx-auto flex h-[70px] max-w-[1600px] items-center gap-3 rounded-full border border-slate-100 bg-white px-4 shadow-[0_4px_20px_rgb(15_23_42/0.06)] sm:px-6">
+        <!-- Menú (solo mobile) -->
+        <button type="button" (click)="menu.emit()" aria-label="Abrir menú"
+            class="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 lg:hidden">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" aria-hidden="true">
+                <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+        </button>
+
         <!-- Marca -->
-        <a routerLink="/productos" class="flex min-w-0 items-center gap-3">
+        <a [routerLink]="inicio()" class="flex min-w-0 items-center gap-3">
             <img src="/assets/images/icons/logoGuerrini.png" alt="Guerrini Neumáticos" class="h-6 w-auto shrink-0" />
             <span class="hidden h-7 w-px bg-slate-200 sm:block"></span>
-            <span class="hidden truncate text-sm font-medium text-slate-800 sm:block">
-                Portal de Auditoría
-            </span>
+            <span class="hidden truncate text-sm font-medium text-slate-800 sm:block">Portal de Auditoría</span>
         </a>
-
-        <!-- Usuario + logout -->
-        <div class="flex items-center gap-3">
-            @if (auth.user(); as user) {
-            <span class="hidden text-right leading-tight md:block">
-                <span class="block text-sm font-semibold text-slate-800">{{ user.nombre ?? 'Cuenta ' + user.nroCuenta
-                    }}</span>
-                <span class="block text-xs text-slate-400">{{ user.contacto.correo ?? 'N° de cuenta ' + user.nroCuenta
-                    }}</span>
-            </span>
-            }
-
-            <button type="button" (click)="logout()"
-                class="flex cursor-pointer items-center gap-2 rounded-full border border-slate-100 bg-slate-50 px-5 py-2.5 text-xs font-bold uppercase tracking-[0.15em] text-slate-600 shadow-sm transition hover:border-red-100 hover:bg-red-50 hover:text-red-600">
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                    <path d="M16 17l5-5-5-5" />
-                    <path d="M21 12H9" />
-                </svg>
-                <span class="hidden sm:inline">Cerrar sesión</span>
-            </button>
-        </div>
     </div>
 </header>

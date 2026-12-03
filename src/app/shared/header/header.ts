@@ -1,7 +1,6 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth';
-
 
 @Component({
   selector: 'app-header',
@@ -9,9 +8,11 @@ import { AuthService } from '../../services/auth';
   templateUrl: './header.html',
 })
 export class Header {
-  protected readonly auth = inject(AuthService);
+  private readonly auth = inject(AuthService);
 
-  logout(): void {
-    this.auth.logout();
-  }
+  /** Botón ☰ (solo mobile): abre / cierra el sidenav */
+  readonly menu = output<void>();
+
+  /** El logo lleva al inicio de cada rol */
+  readonly inicio = computed(() => (this.auth.isAdmin() ? '/admin/clientes' : '/productos'));
 }

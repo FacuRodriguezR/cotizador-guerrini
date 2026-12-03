@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
 import { catchError, debounceTime, map, of, startWith, switchMap } from 'rxjs';
-import { OrderSummary, OrdersQuery, Paginated } from '../../interface/api';
+import { Paginated } from '../../interface/paginado';
+import { OrderSummary, OrdersQuery } from '../../interface/pedidos';
 import { mensajeError } from '../../services/api-utils';
 import { OrdersService } from '../../services/orders';
+import { PedidoDetalle } from '../pedido-detalle/pedido-detalle';
 
 interface EstadoListado {
   cargando: boolean;
@@ -16,19 +17,21 @@ const POR_PAGINA = 20;
 
 @Component({
   selector: 'app-pedidos',
-  imports: [RouterLink],
+  imports: [PedidoDetalle],
   templateUrl: './pedidos.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Pedidos {
   private readonly orders = inject(OrdersService);
-  private readonly router = inject(Router);
 
   // ---- Filtros ----
   readonly desde = signal('');
   readonly hasta = signal('');
   readonly nroPedido = signal('');
   readonly page = signal(1);
+
+  /** Pedido abierto en el popup de detalle (null = cerrado) */
+  readonly seleccionado = signal<number | null>(null);
 
   readonly rangoInvalido = computed(() => !!this.desde() && !!this.hasta() && this.desde() > this.hasta());
 
@@ -48,10 +51,10 @@ export class Pedidos {
         this.rangoInvalido()
           ? of<EstadoListado>({ cargando: false, resultado: null, error: '"Desde" no puede ser posterior a "Hasta".' })
           : this.orders.list(q).pipe(
-              map((resultado): EstadoListado => ({ cargando: false, resultado, error: null })),
-              catchError((err) => of<EstadoListado>({ cargando: false, resultado: null, error: mensajeError(err) })),
-              startWith<EstadoListado>({ cargando: true, resultado: null, error: null }),
-            ),
+            map((resultado): EstadoListado => ({ cargando: false, resultado, error: null })),
+            catchError((err) => of<EstadoListado>({ cargando: false, resultado: null, error: mensajeError(err) })),
+            startWith<EstadoListado>({ cargando: true, resultado: null, error: null }),
+          ),
       ),
     ),
     { initialValue: { cargando: true, resultado: null, error: null } as EstadoListado },
@@ -59,6 +62,7 @@ export class Pedidos {
 
   readonly pedidos = computed(() => this.estado().resultado?.data ?? []);
   readonly meta = computed(() => this.estado().resultado?.meta ?? null);
+  readonly hayFiltros = computed(() => !!(this.desde() || this.hasta() || this.nroPedido()));
 
   private readonly formatoPrecio = new Intl.NumberFormat('es-AR', {
     style: 'currency',
@@ -79,8 +83,7 @@ export class Pedidos {
   }
 
   onFiltro(campo: 'desde' | 'hasta' | 'nroPedido', event: Event): void {
-    const valor = (event.target as HTMLInputElement).value;
-    this[campo].set(valor);
+    this[campo].set((event.target as HTMLInputElement).value);
     this.page.set(1);
   }
 
@@ -97,6 +100,10 @@ export class Pedidos {
   }
 
   abrir(p: OrderSummary): void {
-    this.router.navigate(['/pedidos', p.nroPedido]);
+    this.seleccionado.set(p.nroPedido);
+  }
+
+  cerrar(): void {
+    this.seleccionado.set(null);
   }
 }
